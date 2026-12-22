@@ -69,6 +69,18 @@
     );
   }
 
+  function mapsUrl(query) {
+    const q = (query || '').trim();
+    if (!q) return '';
+    const withCity = /tucson/i.test(q) ? q : `${q}, Tucson, AZ`;
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(withCity)}`;
+  }
+
+  function renderLocationLink(where) {
+    if (!where) return '';
+    return `<div class="card-meta"><a class="meta-item map-link" href="${mapsUrl(where)}" target="_blank" rel="noopener noreferrer">📍 ${escapeHtml(where)} ↗</a></div>`;
+  }
+
   function showToast(msg) {
     const el = $('#toast');
     el.textContent = msg;
@@ -247,11 +259,7 @@
             ? `<h3 class="card-title">${escapeHtml(item.activity)}</h3>`
             : `<p class="card-placeholder">Nothing planned yet — tap Edit to add an activity</p>`
         }
-        ${
-          item.where
-            ? `<div class="card-meta"><span class="meta-item">📍 ${escapeHtml(item.where)}</span></div>`
-            : ''
-        }
+        ${renderLocationLink(item.where)}
         ${renderChips(item.who, 'Who / Host')}
         ${renderNotes(item.notes)}
         <div class="card-actions">
@@ -463,6 +471,7 @@
               ${item.status ? `<span class="status-badge ${statusClass(item.status)}">${escapeHtml(item.status)}</span>` : ''}
             </div>
             <h3 class="card-title">${escapeHtml(item.idea)}</h3>
+            ${renderLocationLink(item.where)}
             ${
               item.preferredTime
                 ? `<div class="card-meta"><span class="meta-item">🕒 ${escapeHtml(item.preferredTime)}</span></div>`
@@ -630,8 +639,9 @@
           <input id="f-time" class="input" type="text" value="${escapeHtml(item.time)}" placeholder="e.g. 5:30 PM" />
         </div>
         <div class="field-group">
-          <label class="field-label" for="f-where">Where</label>
-          <input id="f-where" class="input" type="text" value="${escapeHtml(item.where)}" placeholder="Location or address" />
+          <label class="field-label" for="f-where">Where / address</label>
+          <input id="f-where" class="input" type="text" value="${escapeHtml(item.where)}" placeholder="Address or place name (Tucson, AZ)" />
+          <button type="button" class="map-lookup-btn" data-map-fallback="f-activity">🗺️ Search address on Google Maps</button>
         </div>
         <div class="field-group">
           <label class="field-label" for="f-status">Status</label>
@@ -685,6 +695,11 @@
           <input id="f-idea" class="input" type="text" required value="${escapeHtml(item.idea)}" placeholder="e.g. Desert Museum" />
         </div>
         <div class="field-group">
+          <label class="field-label" for="f-where">Where / address</label>
+          <input id="f-where" class="input" type="text" value="${escapeHtml(item.where || '')}" placeholder="Address or place name (Tucson, AZ)" />
+          <button type="button" class="map-lookup-btn" data-map-fallback="f-idea">🗺️ Search address on Google Maps</button>
+        </div>
+        <div class="field-group">
           <label class="field-label" for="f-pref-time">Preferred day / time</label>
           <input id="f-pref-time" class="input" type="text" value="${escapeHtml(item.preferredTime)}" placeholder="e.g. Wed afternoon or lunch" />
         </div>
@@ -733,6 +748,18 @@
           <textarea id="f-new-note" class="textarea" placeholder="Add travel or accommodation note as ${escapeHtml(currentUser)}…"></textarea>
         </div>
       `;
+    }
+
+    // Wire Google Maps lookup button
+    const mapBtn = fieldsEl.querySelector('.map-lookup-btn');
+    if (mapBtn) {
+      mapBtn.addEventListener('click', () => {
+        const whereVal = ($('#f-where')?.value || '').trim();
+        const fallbackId = mapBtn.dataset.mapFallback;
+        const fallbackVal = fallbackId ? ($(`#${fallbackId}`)?.value || '').trim() : '';
+        const query = whereVal || fallbackVal || 'Tucson, AZ';
+        window.open(mapsUrl(query), '_blank', 'noopener,noreferrer');
+      });
     }
 
     // Wire chip toggles
@@ -807,6 +834,7 @@
       } else if (kind === 'ideas') {
         payload.fields = {
           idea: $('#f-idea').value.trim(),
+          where: $('#f-where').value.trim(),
           preferredTime: $('#f-pref-time').value.trim(),
           status: $('#f-status').value,
           interested: getSelectedChips('interested'),
