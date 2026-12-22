@@ -1,0 +1,782 @@
+(() => {
+  const STORAGE_USER_KEY = 'fc2026_current_user';
+  const STORAGE_DAY_KEY = 'fc2026_selected_day';
+
+  let state = null;
+  let currentUser = localStorage.getItem(STORAGE_USER_KEY) || '';
+  let activeTab = 'days'; // 'days' | 'meals' | 'ideas' | 'travel'
+  let selectedDayId = localStorage.getItem(STORAGE_DAY_KEY) || 'mon-21';
+  let showMonMorning = false;
+  let editContext = null; // { kind, id, isNew }
+  let pendingActionAfterIdentity = null;
+
+  const $ = (sel) => document.querySelector(sel);
+
+  function escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function linkify(str) {
+    const escaped = escapeHtml(str);
+    return escaped.replace(
+      /(https?:\/\/[^\s<]+)/g,
+      '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>'
+    );
+  }
+
+  function showToast(msg) {
+    const el = $('#toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._timer);
+    showToast._timer = setTimeout(() => el.classList.add('hidden'), 2600);
+  }
+
+  function formatTimeAgo(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
+  function statusClass(status) {
+    const s = (status || '').toLowerCase();
+    if (s === 'confirmed') return 'status-confirmed';
+    if (s === 'tentative') return 'status-tentative';
+    if (s === 'idea') return 'status-idea';
+    if (s === 'date known') return 'status-date';
+    if (s === 'not this time') return 'status-not';
+    return '';
+  }
+
+  function updateUserPill() {
+    const pill = $('#user-pill-btn');
+    const label = $('#current-user-label');
+    if (currentUser) {
+      label.textContent = currentUser;
+      pill.classList.remove('needs-name');
+    } else {
+      label.textContent = 'Pick your name';
+      pill.classList.add('needs-name');
+    }
+  }
+
+  function requireUser(callback) {
+    if (currentUser) {
+      callback();
+      return;
+    }
+    pendingActionAfterIdentity = callback;
+    openIdentityModal();
+  }
+
+  function openIdentityModal() {
+    if (!state) return;
+    const grid = $('#identity-grid');
+    grid.innerHTML = state.people
+      .map(
+        (name) => `
+        <button type="button" class="person-pick-btn ${name === currentUser ? 'selected' : ''}" data-name="${escapeHtml(name)}">
+          ${escapeHtml(name)}
+        </button>`
+      )
+      .join('');
+    grid.querySelectorAll('.person-pick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        currentUser = btn.dataset.name;
+        localStorage.setItem(STORAGE_USER_KEY, currentUser);
+        updateUserPill();
+        $('#identity-modal').classList.add('hidden');
+        render();
+        showToast(`Signed in as ${currentUser}`);
+        if (pendingActionAfterIdentity) {
+          const fn = pendingActionAfterIdentity;
+          pendingActionAfterIdentity = null;
+          fn();
+        }
+      });
+    });
+    $('#identity-modal').classList.remove('hidden');
+  }
+
+  async function fetchState(silent = false) {
+    try {
+      const res = await fetch('/api/state', { cache: 'no-store' });
+      if (!res.ok) throw new Error('Failed to load');
+      state = await res.json();
+      const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+      $('#sync-status').textContent = `Dec 21–26 • Tucson, AZ • Synced ${now}`;
+      render();
+      if (!currentUser && !silent) {
+        openIdentityModal();
+      }
+    } catch (err) {
+      if (!silent) {
+        $('#sync-status').textContent = 'Offline / retrying…';
+      }
+    }
+  }
+
+  async function apiPost(path, payload) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const txt = await res.text();
+      throw new Error(txt || 'Request failed');
+    }
+    state = await res.json();
+    const now = new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    $('#sync-status').textContent = `Dec 21–26 • Tucson, AZ • Synced ${now}`;
+    render();
+  }
+
+  async function togglePersonOnItem(kind, id, field) {
+    requireUser(async () => {
+      try {
+        await apiPost('/api/toggle-person', {
+          kind,
+          id,
+          field,
+          person: currentUser,
+        });
+        showToast('Updated!');
+      } catch (e) {
+        showToast('Could not save — please try again');
+      }
+    });
+  }
+
+  function renderChips(peopleList, label) {
+    if (!peopleList || peopleList.length === 0) return '';
+    return `
+      <div class="chips-row">
+        <span class="chip-label">${escapeHtml(label)}:</span>
+        ${peopleList
+          .map(
+            (p) =>
+              `<span class="person-chip ${p === currentUser ? 'is-me' : ''}">${escapeHtml(p)}</span>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function renderNotes(notes, label) {
+    if (!notes || notes.length === 0) return '';
+    return `
+      <div class="notes-list">
+        ${notes
+          .map(
+            (n) => `
+          <div class="note-item">
+            <span class="note-author">${escapeHtml(n.author || 'Family')}${label ? ` (${escapeHtml(label)})` : ''}:</span>
+            <span>${linkify(n.text)}</span>
+          </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function renderItineraryCard(item) {
+    const isEmpty = !item.activity && !item.where && !item.time && (!item.notes || item.notes.length === 0);
+    const isJoined = currentUser && (item.who || []).includes(currentUser);
+    const updated = item.updatedBy
+      ? `Updated by ${escapeHtml(item.updatedBy)}${item.updatedAt ? ` • ${formatTimeAgo(item.updatedAt)}` : ''}`
+      : 'Tap Edit to add';
+
+    return `
+      <article class="card ${isEmpty ? 'is-empty' : ''}">
+        <div class="card-top">
+          <div class="slot-badges">
+            <span class="slot-badge">${escapeHtml(item.partOfDay)}</span>
+            ${item.time ? `<span class="time-badge">🕒 ${escapeHtml(item.time)}</span>` : ''}
+          </div>
+          ${item.status ? `<span class="status-badge ${statusClass(item.status)}">${escapeHtml(item.status)}</span>` : ''}
+        </div>
+        ${
+          item.activity
+            ? `<h3 class="card-title">${escapeHtml(item.activity)}</h3>`
+            : `<p class="card-placeholder">Nothing planned yet — tap Edit to add an activity</p>`
+        }
+        ${
+          item.where
+            ? `<div class="card-meta"><span class="meta-item">📍 ${escapeHtml(item.where)}</span></div>`
+            : ''
+        }
+        ${renderChips(item.who, 'Who / Host')}
+        ${renderNotes(item.notes)}
+        <div class="card-actions">
+          <span class="updated-by">${updated}</span>
+          <div class="action-btns">
+            <button type="button" class="mini-btn ${isJoined ? 'joined' : ''}" data-action="toggle-person" data-kind="itinerary" data-id="${escapeHtml(item.id)}" data-field="who">
+              ${isJoined ? '✓ In' : '+ Join'}
+            </button>
+            <button type="button" class="mini-btn edit-btn" data-action="edit" data-kind="itinerary" data-id="${escapeHtml(item.id)}">
+              Edit
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderMealCard(item) {
+    const isEmpty = !item.menu && (!item.hosts || item.hosts.length === 0) && (!item.bringing || item.bringing.length === 0) && (!item.dietary || item.dietary.length === 0);
+    const isHost = currentUser && (item.hosts || []).includes(currentUser);
+    const updated = item.updatedBy
+      ? `Updated by ${escapeHtml(item.updatedBy)}${item.updatedAt ? ` • ${formatTimeAgo(item.updatedAt)}` : ''}`
+      : 'No menu yet';
+
+    return `
+      <article class="card ${isEmpty ? 'is-empty' : ''}">
+        <div class="card-top">
+          <div class="slot-badges">
+            <span class="slot-badge">🍽️ ${escapeHtml(item.meal)}</span>
+          </div>
+        </div>
+        ${
+          item.menu
+            ? `<h3 class="card-title">${escapeHtml(item.menu)}</h3>`
+            : `<p class="card-placeholder">No menu yet — tap Edit to suggest or host</p>`
+        }
+        ${renderChips(item.hosts, 'Host / Cook')}
+        ${renderNotes(item.bringing, 'Bringing')}
+        ${renderNotes(item.dietary, 'Dietary')}
+        <div class="card-actions">
+          <span class="updated-by">${updated}</span>
+          <div class="action-btns">
+            <button type="button" class="mini-btn ${isHost ? 'joined' : ''}" data-action="toggle-person" data-kind="meals" data-id="${escapeHtml(item.id)}" data-field="hosts">
+              ${isHost ? '✓ Hosting' : '+ Host'}
+            </button>
+            <button type="button" class="mini-btn edit-btn" data-action="edit" data-kind="meals" data-id="${escapeHtml(item.id)}">
+              Edit
+            </button>
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  function renderDayContent(day) {
+    let dayItin = state.itinerary.filter((x) => x.dayId === day.id);
+    let dayMeals = state.meals.filter((x) => x.dayId === day.id);
+    let earlierBtn = '';
+
+    if (day.id === 'mon-21' && !showMonMorning) {
+      dayItin = dayItin.filter((x) => x.partOfDay !== 'Morning');
+      dayMeals = dayMeals.filter((x) => x.meal === 'Dinner');
+      earlierBtn = `
+        <button type="button" class="toggle-earlier-btn" id="toggle-mon-morning">
+          Show Mon 12/21 Morning &amp; Lunch (Benny at camp)
+        </button>
+      `;
+    } else if (day.id === 'mon-21' && showMonMorning) {
+      earlierBtn = `
+        <button type="button" class="toggle-earlier-btn" id="toggle-mon-morning">
+          Hide Mon 12/21 Morning &amp; Lunch
+        </button>
+      `;
+    }
+
+    return `
+      ${earlierBtn}
+      <div class="section-header">
+        <div class="section-title">🗓️ Itinerary</div>
+      </div>
+      ${dayItin.map(renderItineraryCard).join('')}
+      <div class="section-header">
+        <div class="section-title">🍽️ Meals</div>
+      </div>
+      ${dayMeals.map(renderMealCard).join('')}
+    `;
+  }
+
+  function renderDaysTab() {
+    $('#day-bar-wrap').style.display = 'block';
+    const dayBar = $('#day-bar');
+    const pills = [
+      ...state.days.map(
+        (d) =>
+          `<button type="button" class="day-pill ${selectedDayId === d.id ? 'active' : ''}" data-day="${d.id}">${escapeHtml(d.label)}</button>`
+      ),
+      `<button type="button" class="day-pill ${selectedDayId === 'all' ? 'active' : ''}" data-day="all">All Days</button>`,
+    ];
+    dayBar.innerHTML = pills.join('');
+    dayBar.querySelectorAll('.day-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedDayId = btn.dataset.day;
+        localStorage.setItem(STORAGE_DAY_KEY, selectedDayId);
+        render();
+      });
+    });
+
+    if (selectedDayId === 'all') {
+      return state.days
+        .map(
+          (d) => `
+          <div class="day-banner"><span>${escapeHtml(d.fullLabel)}</span></div>
+          ${renderDayContent(d)}
+        `
+        )
+        .join('');
+    }
+    const day = state.days.find((d) => d.id === selectedDayId) || state.days[0];
+    return renderDayContent(day);
+  }
+
+  function renderMealsTab() {
+    $('#day-bar-wrap').style.display = 'none';
+    return state.days
+      .map((d) => {
+        let dayMeals = state.meals.filter((x) => x.dayId === d.id);
+        if (d.id === 'mon-21' && !showMonMorning) {
+          dayMeals = dayMeals.filter((x) => x.meal === 'Dinner');
+        }
+        return `
+          <div class="day-banner"><span>${escapeHtml(d.fullLabel)}</span></div>
+          ${dayMeals.map(renderMealCard).join('')}
+        `;
+      })
+      .join('');
+  }
+
+  function renderIdeasTab() {
+    $('#day-bar-wrap').style.display = 'none';
+    const addBtn = `
+      <button type="button" class="add-banner-btn" id="add-idea-btn">
+        ＋ Add an Idea or Request
+      </button>
+    `;
+    const cards = state.ideas
+      .map((item) => {
+        const isIn = currentUser && (item.interested || []).includes(currentUser);
+        const count = (item.interested || []).length;
+        return `
+          <article class="card">
+            <div class="card-top">
+              <div class="slot-badges">
+                ${item.suggestedBy ? `<span class="slot-badge">By ${escapeHtml(item.suggestedBy)}</span>` : `<span class="slot-badge">Family Idea</span>`}
+              </div>
+              ${item.status ? `<span class="status-badge ${statusClass(item.status)}">${escapeHtml(item.status)}</span>` : ''}
+            </div>
+            <h3 class="card-title">${escapeHtml(item.idea)}</h3>
+            ${
+              item.preferredTime
+                ? `<div class="card-meta"><span class="meta-item">🕒 ${escapeHtml(item.preferredTime)}</span></div>`
+                : ''
+            }
+            ${renderChips(item.interested, 'Interested')}
+            ${renderNotes(item.details, 'Details')}
+            <div class="card-actions">
+              <span class="updated-by">${item.updatedBy ? `Updated by ${escapeHtml(item.updatedBy)}` : ''}</span>
+              <div class="action-btns">
+                <button type="button" class="mini-btn ${isIn ? 'joined' : ''}" data-action="toggle-person" data-kind="ideas" data-id="${escapeHtml(item.id)}" data-field="interested">
+                  ${isIn ? `✓ I'm in (${count})` : `👍 I'm in (${count})`}
+                </button>
+                <button type="button" class="mini-btn edit-btn" data-action="edit" data-kind="ideas" data-id="${escapeHtml(item.id)}">
+                  Edit
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+    return addBtn + cards;
+  }
+
+  function renderTravelTab() {
+    $('#day-bar-wrap').style.display = 'none';
+    const addBtn = `
+      <button type="button" class="add-banner-btn" id="add-travel-btn">
+        ＋ Add Person / Travel Group
+      </button>
+    `;
+    const cards = state.travel
+      .map(
+        (item) => `
+        <article class="card">
+          <div class="card-top">
+            <div class="slot-badges">
+              <span class="slot-badge">👥 ${escapeHtml(item.peopleCount || '?')}</span>
+            </div>
+          </div>
+          <h3 class="card-title">${escapeHtml(item.group)}</h3>
+          <div class="card-meta">
+            <span class="meta-item">🛬 Arrive: <strong>${escapeHtml(item.arrival || 'TBD')}</strong></span>
+            <span class="meta-item">🛫 Depart: <strong>${escapeHtml(item.departure || 'TBD')}</strong></span>
+          </div>
+          ${renderNotes(item.notes)}
+          <div class="card-actions">
+            <span class="updated-by">${item.updatedBy ? `Updated by ${escapeHtml(item.updatedBy)}` : ''}</span>
+            <div class="action-btns">
+              <button type="button" class="mini-btn edit-btn" data-action="edit" data-kind="travel" data-id="${escapeHtml(item.id)}">
+                Edit
+              </button>
+            </div>
+          </div>
+        </article>
+      `
+      )
+      .join('');
+    return addBtn + cards;
+  }
+
+  function render() {
+    if (!state) return;
+    const main = $('#main-content');
+    if (activeTab === 'days') main.innerHTML = renderDaysTab();
+    else if (activeTab === 'meals') main.innerHTML = renderMealsTab();
+    else if (activeTab === 'ideas') main.innerHTML = renderIdeasTab();
+    else if (activeTab === 'travel') main.innerHTML = renderTravelTab();
+
+    // Wire dynamic buttons
+    const monBtn = $('#toggle-mon-morning');
+    if (monBtn) {
+      monBtn.addEventListener('click', () => {
+        showMonMorning = !showMonMorning;
+        render();
+      });
+    }
+    const addIdeaBtn = $('#add-idea-btn');
+    if (addIdeaBtn) {
+      addIdeaBtn.addEventListener('click', () => requireUser(() => openEditModal('ideas', null, true)));
+    }
+    const addTravelBtn = $('#add-travel-btn');
+    if (addTravelBtn) {
+      addTravelBtn.addEventListener('click', () => requireUser(() => openEditModal('travel', null, true)));
+    }
+
+    main.querySelectorAll('[data-action="toggle-person"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        togglePersonOnItem(btn.dataset.kind, btn.dataset.id, btn.dataset.field);
+      });
+    });
+
+    main.querySelectorAll('[data-action="edit"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        requireUser(() => openEditModal(btn.dataset.kind, btn.dataset.id, false));
+      });
+    });
+  }
+
+  function buildChipPicker(id, selectedList) {
+    const selected = new Set(selectedList || []);
+    const allNames = [...state.people];
+    // Include any non-standard group labels already in the list (e.g. "Kids", "Helpers")
+    (selectedList || []).forEach((n) => {
+      if (!allNames.includes(n)) allNames.push(n);
+    });
+    return `
+      <div class="chip-picker" data-chip-field="${id}">
+        ${allNames
+          .map(
+            (name) => `
+          <button type="button" class="chip-toggle ${selected.has(name) ? 'selected' : ''}" data-person="${escapeHtml(name)}">
+            ${escapeHtml(name)}
+          </button>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function buildExistingNotes(notes, fieldName) {
+    if (!notes || notes.length === 0) return '';
+    return `
+      <div class="existing-notes-box" data-notes-box="${fieldName}">
+        ${notes
+          .map(
+            (n) => `
+          <div class="existing-note-row" data-note-id="${escapeHtml(n.id)}">
+            <div><span class="note-author">${escapeHtml(n.author || 'Family')}:</span> ${escapeHtml(n.text)}</div>
+            <button type="button" class="remove-note-btn" data-remove-note="${escapeHtml(n.id)}" title="Remove note">✕</button>
+          </div>`
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function openEditModal(kind, id, isNew) {
+    editContext = { kind, id, isNew };
+    const fieldsEl = $('#edit-fields');
+    let item = null;
+    if (!isNew) {
+      item = state[kind].find((x) => x.id === id);
+      if (!item) return;
+    }
+
+    if (kind === 'itinerary') {
+      $('#edit-title').textContent = `${item.date} — ${item.partOfDay}`;
+      $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
+      fieldsEl.innerHTML = `
+        <div class="field-group">
+          <label class="field-label" for="f-activity">Activity / plan</label>
+          <input id="f-activity" class="input" type="text" value="${escapeHtml(item.activity)}" placeholder="e.g. Lights at Botanical Gardens" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-time">Time</label>
+          <input id="f-time" class="input" type="text" value="${escapeHtml(item.time)}" placeholder="e.g. 5:30 PM" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-where">Where</label>
+          <input id="f-where" class="input" type="text" value="${escapeHtml(item.where)}" placeholder="Location or address" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-status">Status</label>
+          <select id="f-status" class="select">
+            <option value="">— Select status —</option>
+            ${['Idea', 'Tentative', 'Confirmed', 'Date known']
+              .map((s) => `<option value="${s}" ${item.status === s ? 'selected' : ''}>${s}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Who / host (tap to toggle)</span>
+          ${buildChipPicker('who', item.who)}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-new-note">Notes</label>
+          ${buildExistingNotes(item.notes, 'notes')}
+          <textarea id="f-new-note" class="textarea" placeholder="Add a note as ${escapeHtml(currentUser)} (appends without erasing others)…"></textarea>
+        </div>
+      `;
+    } else if (kind === 'meals') {
+      $('#edit-title').textContent = `${item.date} — ${item.meal}`;
+      $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
+      fieldsEl.innerHTML = `
+        <div class="field-group">
+          <label class="field-label" for="f-menu">Menu / plan</label>
+          <textarea id="f-menu" class="textarea" placeholder="What's on the menu?">${escapeHtml(item.menu)}</textarea>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Host / cook (tap to toggle)</span>
+          ${buildChipPicker('hosts', item.hosts)}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-new-bringing">Who is bringing what?</label>
+          ${buildExistingNotes(item.bringing, 'bringing')}
+          <input id="f-new-bringing" class="input" type="text" placeholder="Add what you're bringing as ${escapeHtml(currentUser)}…" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-new-dietary">Dietary needs / notes</label>
+          ${buildExistingNotes(item.dietary, 'dietary')}
+          <input id="f-new-dietary" class="input" type="text" placeholder="Add dietary note as ${escapeHtml(currentUser)}…" />
+        </div>
+      `;
+    } else if (kind === 'ideas') {
+      item = item || { idea: '', suggestedBy: currentUser, preferredTime: '', details: [], interested: [currentUser], status: 'Idea' };
+      $('#edit-title').textContent = isNew ? 'Add New Idea' : 'Edit Idea';
+      $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
+      fieldsEl.innerHTML = `
+        <div class="field-group">
+          <label class="field-label" for="f-idea">Idea / request</label>
+          <input id="f-idea" class="input" type="text" required value="${escapeHtml(item.idea)}" placeholder="e.g. Desert Museum" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-pref-time">Preferred day / time</label>
+          <input id="f-pref-time" class="input" type="text" value="${escapeHtml(item.preferredTime)}" placeholder="e.g. Wed afternoon or lunch" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-status">Status</label>
+          <select id="f-status" class="select">
+            ${['Idea', 'Tentative', 'Confirmed', 'Not this time']
+              .map((s) => `<option value="${s}" ${item.status === s ? 'selected' : ''}>${s}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <span class="field-label">Who is interested? (tap to toggle)</span>
+          ${buildChipPicker('interested', item.interested)}
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-new-details">Link / cost / details</label>
+          ${buildExistingNotes(item.details, 'details')}
+          <textarea id="f-new-details" class="textarea" placeholder="Add a link, cost, or detail as ${escapeHtml(currentUser)}…"></textarea>
+        </div>
+      `;
+    } else if (kind === 'travel') {
+      item = item || { group: currentUser, peopleCount: '1', arrival: '', departure: '', notes: [] };
+      $('#edit-title').textContent = isNew ? 'Add Travel Group' : `Travel — ${item.group}`;
+      $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
+      fieldsEl.innerHTML = `
+        <div class="field-group">
+          <label class="field-label" for="f-group">Family member / group</label>
+          <input id="f-group" class="input" type="text" required value="${escapeHtml(item.group)}" placeholder="e.g. Max" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-count">Number of people</label>
+          <input id="f-count" class="input" type="text" value="${escapeHtml(item.peopleCount)}" placeholder="e.g. 2" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-arrival">Arrival</label>
+          <input id="f-arrival" class="input" type="text" value="${escapeHtml(item.arrival)}" placeholder="e.g. Dec 21 at 3pm" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-departure">Departure</label>
+          <input id="f-departure" class="input" type="text" value="${escapeHtml(item.departure)}" placeholder="e.g. Dec 26 morning" />
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-new-note">Availability / needs / notes</label>
+          ${buildExistingNotes(item.notes, 'notes')}
+          <textarea id="f-new-note" class="textarea" placeholder="Add travel or accommodation note as ${escapeHtml(currentUser)}…"></textarea>
+        </div>
+      `;
+    }
+
+    // Wire chip toggles
+    fieldsEl.querySelectorAll('.chip-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => btn.classList.toggle('selected'));
+    });
+
+    // Wire remove note buttons (marks for removal on save)
+    fieldsEl.querySelectorAll('.remove-note-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = btn.closest('.existing-note-row');
+        row.dataset.removed = 'true';
+        row.style.display = 'none';
+      });
+    });
+
+    $('#edit-modal').classList.remove('hidden');
+  }
+
+  function closeEditModal() {
+    $('#edit-modal').classList.add('hidden');
+    editContext = null;
+  }
+
+  function getSelectedChips(field) {
+    const picker = document.querySelector(`[data-chip-field="${field}"]`);
+    if (!picker) return [];
+    return Array.from(picker.querySelectorAll('.chip-toggle.selected')).map((b) => b.dataset.person);
+  }
+
+  function getRemovedNoteIds(field) {
+    const box = document.querySelector(`[data-notes-box="${field}"]`);
+    if (!box) return [];
+    return Array.from(box.querySelectorAll('.existing-note-row[data-removed="true"]')).map(
+      (r) => r.dataset.noteId
+    );
+  }
+
+  async function handleFormSubmit(e) {
+    e.preventDefault();
+    if (!editContext) return;
+    const { kind, id, isNew } = editContext;
+    const saveBtn = $('#edit-save-btn');
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving…';
+
+    try {
+      const payload = { kind, id, isNew, updatedBy: currentUser, fields: {}, appendNotes: {}, removeNoteIds: {} };
+
+      if (kind === 'itinerary') {
+        payload.fields = {
+          activity: $('#f-activity').value.trim(),
+          time: $('#f-time').value.trim(),
+          where: $('#f-where').value.trim(),
+          status: $('#f-status').value,
+          who: getSelectedChips('who'),
+        };
+        const newNote = $('#f-new-note').value.trim();
+        if (newNote) payload.appendNotes.notes = newNote;
+        payload.removeNoteIds.notes = getRemovedNoteIds('notes');
+      } else if (kind === 'meals') {
+        payload.fields = {
+          menu: $('#f-menu').value.trim(),
+          hosts: getSelectedChips('hosts'),
+        };
+        const newBringing = $('#f-new-bringing').value.trim();
+        const newDietary = $('#f-new-dietary').value.trim();
+        if (newBringing) payload.appendNotes.bringing = newBringing;
+        if (newDietary) payload.appendNotes.dietary = newDietary;
+        payload.removeNoteIds.bringing = getRemovedNoteIds('bringing');
+        payload.removeNoteIds.dietary = getRemovedNoteIds('dietary');
+      } else if (kind === 'ideas') {
+        payload.fields = {
+          idea: $('#f-idea').value.trim(),
+          preferredTime: $('#f-pref-time').value.trim(),
+          status: $('#f-status').value,
+          interested: getSelectedChips('interested'),
+          suggestedBy: isNew ? currentUser : undefined,
+        };
+        const newDetails = $('#f-new-details').value.trim();
+        if (newDetails) payload.appendNotes.details = newDetails;
+        payload.removeNoteIds.details = getRemovedNoteIds('details');
+      } else if (kind === 'travel') {
+        payload.fields = {
+          group: $('#f-group').value.trim(),
+          peopleCount: $('#f-count').value.trim(),
+          arrival: $('#f-arrival').value.trim(),
+          departure: $('#f-departure').value.trim(),
+        };
+        const newNote = $('#f-new-note').value.trim();
+        if (newNote) payload.appendNotes.notes = newNote;
+        payload.removeNoteIds.notes = getRemovedNoteIds('notes');
+      }
+
+      await apiPost('/api/update', payload);
+      closeEditModal();
+      showToast('Saved for everyone!');
+    } catch (err) {
+      showToast('Save failed — please try again');
+    } finally {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Update';
+    }
+  }
+
+  // Event listeners
+  document.querySelectorAll('.nav-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.nav-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      activeTab = btn.dataset.tab;
+      render();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+  });
+
+  $('#user-pill-btn').addEventListener('click', openIdentityModal);
+  $('#edit-close-btn').addEventListener('click', closeEditModal);
+  $('#edit-cancel-btn').addEventListener('click', closeEditModal);
+  $('#edit-form').addEventListener('submit', handleFormSubmit);
+
+  // Close modals on backdrop click
+  $('#identity-modal').addEventListener('click', (e) => {
+    if (e.target === $('#identity-modal') && currentUser) {
+      $('#identity-modal').classList.add('hidden');
+    }
+  });
+  $('#edit-modal').addEventListener('click', (e) => {
+    if (e.target === $('#edit-modal')) closeEditModal();
+  });
+
+  // Periodic background sync when no modal is open
+  setInterval(() => {
+    if (
+      $('#edit-modal').classList.contains('hidden') &&
+      $('#identity-modal').classList.contains('hidden')
+    ) {
+      fetchState(true);
+    }
+  }, 12000);
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) fetchState(true);
+  });
+
+  updateUserPill();
+  fetchState(false);
+})();

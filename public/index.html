@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B4332" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Family Christmas 2026 • Tucson, AZ</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Sticky Top Header -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-title">🎄 Christmas 2026 • Tucson</div>
+        <div class="brand-sub" id="sync-status">Dec 21–26 • Tucson, AZ • Syncing…</div>
+      </div>
+      <button type="button" class="user-pill" id="user-pill-btn" aria-label="Switch family member">
+        <span class="user-dot"></span>
+        <span id="current-user-label">Pick your name</span>
+        <span class="chevron">▾</span>
+      </button>
+    </header>
+
+    <!-- Day Selector (shown on Days tab) -->
+    <div class="day-bar-wrap" id="day-bar-wrap">
+      <div class="day-bar" id="day-bar" role="tablist" aria-label="Select day"></div>
+    </div>
+
+    <!-- Main Scrollable Content -->
+    <main class="main-content" id="main-content">
+      <div class="loading-state">Loading family plans…</div>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="bottom-nav" aria-label="Sections">
+      <button type="button" class="nav-btn active" data-tab="days">
+        <span class="nav-icon">📅</span>
+        <span class="nav-label">By Day</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="meals">
+        <span class="nav-icon">🍽️</span>
+        <span class="nav-label">Meals</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="ideas">
+        <span class="nav-icon">💡</span>
+        <span class="nav-label">Ideas</span>
+      </button>
+      <button type="button" class="nav-btn" data-tab="travel">
+        <span class="nav-icon">✈️</span>
+        <span class="nav-label">Travel</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Identity Picker Modal -->
+  <div class="modal-backdrop hidden" id="identity-modal" role="dialog" aria-modal="true" aria-labelledby="identity-title">
+    <div class="modal-sheet">
+      <div class="sheet-handle"></div>
+      <h2 id="identity-title" class="sheet-title">Who are you?</h2>
+      <p class="sheet-subtitle">Pick your name so everyone knows who added or updated plans.</p>
+      <div class="people-grid" id="identity-grid"></div>
+    </div>
+  </div>
+
+  <!-- Edit / Add Bottom Sheet Modal -->
+  <div class="modal-backdrop hidden" id="edit-modal" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <div class="modal-sheet modal-sheet-tall">
+      <div class="sheet-handle"></div>
+      <div class="sheet-header">
+        <div>
+          <h2 id="edit-title" class="sheet-title">Edit</h2>
+          <p id="edit-subtitle" class="sheet-subtitle"></p>
+        </div>
+        <button type="button" class="close-btn" id="edit-close-btn" aria-label="Close">✕</button>
+      </div>
+      <form id="edit-form" class="edit-form">
+        <div id="edit-fields"></div>
+        <div class="form-actions">
+          <button type="button" class="btn btn-secondary" id="edit-cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="edit-save-btn">Save Update</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

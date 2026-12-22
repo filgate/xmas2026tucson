@@ -1,0 +1,687 @@
+{
+  "people": [
+    "Taymar",
+    "Max",
+    "Benny",
+    "Caspian",
+    "Leise",
+    "Jason",
+    "Atticus",
+    "Lily",
+    "Josie",
+    "Joe",
+    "Mikey",
+    "Reyna",
+    "Rosemary",
+    "Ashley",
+    "George",
+    "Chris"
+  ],
+  "days": [
+    { "id": "mon-21", "label": "Mon 12/21", "fullLabel": "Mon, Dec 21" },
+    { "id": "tue-22", "label": "Tue 12/22", "fullLabel": "Tue, Dec 22" },
+    { "id": "wed-23", "label": "Wed 12/23", "fullLabel": "Wed, Dec 23" },
+    { "id": "thu-24", "label": "Thu 12/24", "fullLabel": "Thu, Dec 24" },
+    { "id": "fri-25", "label": "Fri 12/25", "fullLabel": "Fri, Dec 25" },
+    { "id": "sat-26", "label": "Sat 12/26", "fullLabel": "Sat, Dec 26" }
+  ],
+  "itinerary": [
+    {
+      "id": "itin-mon-21-morning",
+      "dayId": "mon-21",
+      "date": "Mon, Dec 21",
+      "partOfDay": "Morning",
+      "time": "",
+      "activity": "",
+      "where": "",
+      "who": [],
+      "status": "",
+      "notes": [
+        { "id": "n-1", "author": "Sheet", "text": "Benny at JCC Summer Camp 9-4", "ts": "" }
+      ],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-mon-21-afternoon",
+      "dayId": "mon-21",
+      "date": "Mon, Dec 21",
+      "partOfDay": "Afternoon",
+      "time": "",
+      "activity": "Leise's group + Caspian arrive",
+      "where": "",
+      "who": [],
+      "status": "Date known",
+      "notes": [
+        { "id": "n-2", "author": "Sheet", "text": "Time and travel details TBD", "ts": "" },
+        { "id": "n-3", "author": "Sheet", "text": "Benny at JCC Summer Camp 9-4", "ts": "" }
+      ],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-mon-21-evening",
+      "dayId": "mon-21",
+      "date": "Mon, Dec 21",
+      "partOfDay": "Evening",
+      "time": "",
+      "activity": "Lights at Tucson Botanical Gardens",
+      "where": "Tucson Botanical Gardens",
+      "who": [],
+      "status": "Idea",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-tue-22-morning",
+      "dayId": "tue-22",
+      "date": "Tue, Dec 22",
+      "partOfDay": "Morning",
+      "time": "10:00 AM",
+      "activity": "Hang out at Taymar's - walk to Tucson Mall, Funtasticks, coffee at Red Captain",
+      "where": "Taymar's house",
+      "who": ["Taymar"],
+      "status": "Confirmed",
+      "notes": [
+        { "id": "n-4", "author": "Taymar", "text": "This is a good day for Christmas Shopping, so I propose I will serve breakfast on my patio at 10am and we can walk to nearby activities such as the grocery stores (Sprouts, Fry's, Walmart, Trader Joe's) the mall, and we can also enjoy each other's company if people want to wander over to the Red Captain around the corner for coffee and papusas from the food truck.", "ts": "" },
+        { "id": "n-5", "author": "Sheet", "text": "Benny at JCC Summer Camp 9-4", "ts": "" }
+      ],
+      "updatedBy": "Taymar",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-tue-22-afternoon",
+      "dayId": "tue-22",
+      "date": "Tue, Dec 22",
+      "partOfDay": "Afternoon",
+      "time": "",
+      "activity": "Make Cookies",
+      "where": "Vacation rental",
+      "who": ["Kids"],
+      "status": "Idea",
+      "notes": [
+        { "id": "n-6", "author": "Sheet", "text": "Benny at JCC Summer Camp 9-4", "ts": "" }
+      ],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-tue-22-evening",
+      "dayId": "tue-22",
+      "date": "Tue, Dec 22",
+      "partOfDay": "Evening",
+      "time": "6:00 PM",
+      "activity": "Movie - Dune 3, Avengers: Doomsday, It's a Wonderful Life, Club Kid, or I Play Rocky",
+      "where": "Loft or AMC",
+      "who": ["Max"],
+      "status": "Tentative",
+      "notes": [],
+      "updatedBy": "Max",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-wed-23-morning",
+      "dayId": "wed-23",
+      "date": "Wed, Dec 23",
+      "partOfDay": "Morning",
+      "time": "9:30 AM",
+      "activity": "Brunch at the bistro",
+      "where": "",
+      "who": ["Rosemary"],
+      "status": "Tentative",
+      "notes": [
+        { "id": "n-7", "author": "Sheet", "text": "Benny at JCC Summer Camp 9-4", "ts": "" }
+      ],
+      "updatedBy": "Rosemary",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-wed-23-afternoon",
+      "dayId": "wed-23",
+      "date": "Wed, Dec 23",
+      "partOfDay": "Afternoon",
+      "time": "12pm-1pm",
+      "activity": "Cousin Piercing Party (up to 5 people can get pierced)",
+      "where": "Straight to the Point",
+      "who": [],
+      "status": "Confirmed",
+      "notes": [
+        { "id": "n-8", "author": "Sheet", "text": "Benny at JCC Summer Camp 9-4", "ts": "" }
+      ],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-wed-23-evening",
+      "dayId": "wed-23",
+      "date": "Wed, Dec 23",
+      "partOfDay": "Evening",
+      "time": "",
+      "activity": "",
+      "where": "",
+      "who": [],
+      "status": "",
+      "notes": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-thu-24-morning",
+      "dayId": "thu-24",
+      "date": "Thu, Dec 24",
+      "partOfDay": "Morning",
+      "time": "",
+      "activity": "",
+      "where": "",
+      "who": [],
+      "status": "",
+      "notes": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-thu-24-afternoon",
+      "dayId": "thu-24",
+      "date": "Thu, Dec 24",
+      "partOfDay": "Afternoon",
+      "time": "",
+      "activity": "",
+      "where": "",
+      "who": [],
+      "status": "",
+      "notes": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-thu-24-evening",
+      "dayId": "thu-24",
+      "date": "Thu, Dec 24",
+      "partOfDay": "Evening",
+      "time": "5:30 PM",
+      "activity": "Service at church — go at 5:30 if you want to be in the nativity. Service starts at 6 PM",
+      "where": "720 E Speedway Blvd",
+      "who": ["Rosemary", "Benny"],
+      "status": "Confirmed",
+      "notes": [],
+      "updatedBy": "Rosemary",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-fri-25-morning",
+      "dayId": "fri-25",
+      "date": "Fri, Dec 25",
+      "partOfDay": "Morning",
+      "time": "",
+      "activity": "Christmas morning / gifts?",
+      "where": "",
+      "who": [],
+      "status": "Idea",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-fri-25-afternoon",
+      "dayId": "fri-25",
+      "date": "Fri, Dec 25",
+      "partOfDay": "Afternoon",
+      "time": "",
+      "activity": "Play board games, go on walk, idk guys",
+      "where": "",
+      "who": [],
+      "status": "Idea",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-fri-25-evening",
+      "dayId": "fri-25",
+      "date": "Fri, Dec 25",
+      "partOfDay": "Evening",
+      "time": "4:00 PM",
+      "activity": "Spaghetti dinner",
+      "where": "",
+      "who": ["Rosemary", "Helpers"],
+      "status": "Confirmed",
+      "notes": [],
+      "updatedBy": "Rosemary",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-sat-26-morning",
+      "dayId": "sat-26",
+      "date": "Sat, Dec 26",
+      "partOfDay": "Morning",
+      "time": "",
+      "activity": "Jason's visiting group departs",
+      "where": "",
+      "who": [],
+      "status": "Date known",
+      "notes": [
+        { "id": "n-9", "author": "Sheet", "text": "Time and travelers to confirm", "ts": "" }
+      ],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-sat-26-afternoon",
+      "dayId": "sat-26",
+      "date": "Sat, Dec 26",
+      "partOfDay": "Afternoon",
+      "time": "",
+      "activity": "",
+      "where": "",
+      "who": [],
+      "status": "",
+      "notes": [
+        { "id": "n-10", "author": "Reyna", "text": "Reyna at work 12pm-8:30pm", "ts": "" }
+      ],
+      "updatedBy": "Reyna",
+      "updatedAt": ""
+    },
+    {
+      "id": "itin-sat-26-evening",
+      "dayId": "sat-26",
+      "date": "Sat, Dec 26",
+      "partOfDay": "Evening",
+      "time": "",
+      "activity": "",
+      "where": "",
+      "who": [],
+      "status": "",
+      "notes": [
+        { "id": "n-11", "author": "Reyna", "text": "Reyna at work 12pm-8:30pm", "ts": "" }
+      ],
+      "updatedBy": "Reyna",
+      "updatedAt": ""
+    }
+  ],
+  "meals": [
+    {
+      "id": "meal-mon-21-breakfast",
+      "dayId": "mon-21",
+      "date": "Mon, Dec 21",
+      "meal": "Breakfast",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-mon-21-lunch",
+      "dayId": "mon-21",
+      "date": "Mon, Dec 21",
+      "meal": "Lunch",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-mon-21-dinner",
+      "dayId": "mon-21",
+      "date": "Mon, Dec 21",
+      "meal": "Dinner",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-tue-22-breakfast",
+      "dayId": "tue-22",
+      "date": "Tue, Dec 22",
+      "meal": "Breakfast",
+      "menu": "Bagels and lox, orange juice, coffee, fruit (Gluten and dairy free options for bagels and cream cheese)",
+      "hosts": ["Taymar"],
+      "bringing": [
+        { "id": "b-1", "author": "Max", "text": "Max will help by picking up supplies for the gluten and dairy eaters at Bubbe's bagels. Taymar will have the rest of the fixings available.", "ts": "" }
+      ],
+      "dietary": [
+        { "id": "d-1", "author": "Taymar", "text": "Wheat, dairy and potato free options will be provided", "ts": "" }
+      ],
+      "updatedBy": "Taymar",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-tue-22-lunch",
+      "dayId": "tue-22",
+      "date": "Tue, Dec 22",
+      "meal": "Lunch",
+      "menu": "Mall food court or the new all you can eat Chinese buffet that is in the same shopping center as Funtasticks",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-tue-22-dinner",
+      "dayId": "tue-22",
+      "date": "Tue, Dec 22",
+      "meal": "Dinner",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-wed-23-breakfast",
+      "dayId": "wed-23",
+      "date": "Wed, Dec 23",
+      "meal": "Breakfast",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-wed-23-lunch",
+      "dayId": "wed-23",
+      "date": "Wed, Dec 23",
+      "meal": "Lunch",
+      "menu": "Veg & Meat Chili + Corn Bread",
+      "hosts": ["Josie"],
+      "bringing": [
+        { "id": "b-2", "author": "Josie", "text": "Josie", "ts": "" }
+      ],
+      "dietary": [],
+      "updatedBy": "Josie",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-wed-23-dinner",
+      "dayId": "wed-23",
+      "date": "Wed, Dec 23",
+      "meal": "Dinner",
+      "menu": "Vegetable soup",
+      "hosts": ["Lily"],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "Lily",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-thu-24-breakfast",
+      "dayId": "thu-24",
+      "date": "Thu, Dec 24",
+      "meal": "Breakfast",
+      "menu": "GF DF Pancakes + Eggs + Toast",
+      "hosts": ["Josie"],
+      "bringing": [
+        { "id": "b-3", "author": "Josie", "text": "Josie", "ts": "" }
+      ],
+      "dietary": [],
+      "updatedBy": "Josie",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-thu-24-lunch",
+      "dayId": "thu-24",
+      "date": "Thu, Dec 24",
+      "meal": "Lunch",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-thu-24-dinner",
+      "dayId": "thu-24",
+      "date": "Thu, Dec 24",
+      "meal": "Dinner",
+      "menu": "Texas Smoked Turkey + Oven Baked Fish + Green Beans",
+      "hosts": ["Reyna"],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "Reyna",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-fri-25-breakfast",
+      "dayId": "fri-25",
+      "date": "Fri, Dec 25",
+      "meal": "Breakfast",
+      "menu": "Left over Turkey soup and sammies",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-fri-25-lunch",
+      "dayId": "fri-25",
+      "date": "Fri, Dec 25",
+      "meal": "Lunch",
+      "menu": "Left over Turkey soup and sammies",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-fri-25-dinner",
+      "dayId": "fri-25",
+      "date": "Fri, Dec 25",
+      "meal": "Dinner",
+      "menu": "Spaghetti Dinner + Salad (everybody gots to make at least one meat ball as contribution except Cas cuz I think he's still only eating fish?)",
+      "hosts": ["Rosemary", "Reyna", "Whole Fam (Sous Chefs)"],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "Reyna",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-sat-26-breakfast",
+      "dayId": "sat-26",
+      "date": "Sat, Dec 26",
+      "meal": "Breakfast",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-sat-26-lunch",
+      "dayId": "sat-26",
+      "date": "Sat, Dec 26",
+      "meal": "Lunch",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    },
+    {
+      "id": "meal-sat-26-dinner",
+      "dayId": "sat-26",
+      "date": "Sat, Dec 26",
+      "meal": "Dinner",
+      "menu": "",
+      "hosts": [],
+      "bringing": [],
+      "dietary": [],
+      "updatedBy": "",
+      "updatedAt": ""
+    }
+  ],
+  "ideas": [
+    {
+      "id": "idea-1",
+      "idea": "Christmas lights outing",
+      "suggestedBy": "",
+      "preferredTime": "",
+      "details": [],
+      "interested": ["Lily", "Jason", "Reyna"],
+      "status": "Idea",
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "idea-2",
+      "idea": "Cookie decorating",
+      "suggestedBy": "",
+      "preferredTime": "",
+      "details": [],
+      "interested": ["Lily", "Jason", "Reyna"],
+      "status": "Idea",
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "idea-3",
+      "idea": "Family games or movie night",
+      "suggestedBy": "",
+      "preferredTime": "",
+      "details": [],
+      "interested": ["Lily", "Jason", "Reyna"],
+      "status": "Idea",
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "idea-4",
+      "idea": "Family photo",
+      "suggestedBy": "",
+      "preferredTime": "",
+      "details": [],
+      "interested": ["Lily", "Jason"],
+      "status": "Idea",
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "idea-5",
+      "idea": "All you can eat sushi and ramen at Tokyo Sushi on Speedway",
+      "suggestedBy": "Taymar",
+      "preferredTime": "Lunch is cheaper, and I'm not sure what day/time yet, but this place is amazing and I think everyone will enjoy it.",
+      "details": [
+        { "id": "id-5", "author": "Taymar", "text": "https://tucsontokyosushi.com/ — $27 for two hours at lunchtime, $37 for dinner.", "ts": "" }
+      ],
+      "interested": ["Taymar", "Lily", "Jason", "Reyna"],
+      "status": "Idea",
+      "updatedBy": "Taymar",
+      "updatedAt": ""
+    },
+    {
+      "id": "idea-6",
+      "idea": "Tacos at Taymar's",
+      "suggestedBy": "Taymar",
+      "preferredTime": "Not sure, you guys tell me",
+      "details": [
+        { "id": "id-6", "author": "Taymar", "text": "Provided by Benny", "ts": "" }
+      ],
+      "interested": ["Taymar", "Benny", "Lily", "Jason", "Reyna"],
+      "status": "Idea",
+      "updatedBy": "Taymar",
+      "updatedAt": ""
+    },
+    {
+      "id": "idea-7",
+      "idea": "Desert Museum",
+      "suggestedBy": "Lily",
+      "preferredTime": "Morning-afternoon?",
+      "details": [],
+      "interested": ["Lily", "Jason", "Reyna"],
+      "status": "Idea",
+      "updatedBy": "Lily",
+      "updatedAt": ""
+    }
+  ],
+  "travel": [
+    {
+      "id": "trv-1",
+      "group": "Leise's family + George",
+      "peopleCount": "5",
+      "arrival": "Dec 21",
+      "departure": "Dec 26",
+      "notes": [
+        { "id": "tn-1", "author": "Sheet", "text": "Traveling from California; Leise staying later TBD", "ts": "" }
+      ],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "trv-2",
+      "group": "Caspian",
+      "peopleCount": "1",
+      "arrival": "Dec 21",
+      "departure": "",
+      "notes": [
+        { "id": "tn-2", "author": "Sheet", "text": "Traveling with Leise; departure?", "ts": "" }
+      ],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "trv-3",
+      "group": "Josie's family",
+      "peopleCount": "3",
+      "arrival": "",
+      "departure": "",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "trv-4",
+      "group": "Nanu",
+      "peopleCount": "1",
+      "arrival": "",
+      "departure": "",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "trv-5",
+      "group": "Me + Benny",
+      "peopleCount": "2",
+      "arrival": "",
+      "departure": "",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "trv-6",
+      "group": "Max",
+      "peopleCount": "1",
+      "arrival": "",
+      "departure": "",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    },
+    {
+      "id": "trv-7",
+      "group": "Michelangelo & Ashley",
+      "peopleCount": "2 + tiny dog",
+      "arrival": "",
+      "departure": "",
+      "notes": [],
+      "updatedBy": "Sheet",
+      "updatedAt": ""
+    }
+  ]
+}

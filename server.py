@@ -1,0 +1,197 @@
+#!/usr/bin/env python3
+"""Zero-dependency HTTP server + JSON persistence for Family Christmas 2026."""
+
+import json
+import os
+import threading
+import time
+import uuid
+from datetime import datetime, timezone
+from http import HTTPStatus
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+PUBLIC_DIR = BASE_DIR / "public"
+SEED_FILE = BASE_DIR / "seed_data.json"
+DATA_FILE = BASE_DIR / "data.json"
+
+STATE_LOCK = threading.Lock()
+
+
+def now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def load_state() -> dict:
+    if not DATA_FILE.exists():
+        seed = json.loads(SEED_FILE.read_text(encoding="utf-8"))
+        DATA_FILE.write_text(json.dumps(seed, indent=2), encoding="utf-8")
+        return seed
+    return json.loads(DATA_FILE.read_text(encoding="utf-8"))
+
+
+def save_state(state: dict) -> None:
+    tmp = DATA_FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, indent=2), encoding="utf-8")
+    tmp.replace(DATA_FILE)
+
+
+class FamilyHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=str(PUBLIC_DIR), **kwargs)
+
+    def log_message(self, format, *args):
+        pass
+
+    def _send_json(self, data: dict, status: int = 200) -> None:
+        body = json.dumps(data).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _read_json_body(self) -> dict:
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length > 0 else b"{}"
+        return json.loads(raw.decode("utf-8"))
+
+    def do_GET(self):
+        if self.path.split("?")[0] == "/api/state":
+            with STATE_LOCK:
+                state = load_state()
+            self._send_json(state)
+            return
+        if self.path == "/":
+            self.path = "/index.html"
+        super().do_GET()
+
+    def do_POST(self):
+        path = self.path.split("?")[0]
+        try:
+            body = self._read_json_body()
+        except Exception:
+            self._send_json({"error": "Invalid JSON"}, status=HTTPStatus.BAD_REQUEST)
+            return
+
+        if path == "/api/toggle-person":
+            kind = body.get("kind")
+            item_id = body.get("id")
+            field = body.get("field")
+            person = (body.get("person") or "").strip()
+            if kind not in ("itinerary", "meals", "ideas") or not item_id or not field or not person:
+                self._send_json({"error": "Missing parameters"}, status=HTTPStatus.BAD_REQUEST)
+                return
+
+            with STATE_LOCK:
+                state = load_state()
+                items = state.get(kind, [])
+                target = next((x for x in items if x.get("id") == item_id), None)
+                if not target:
+                    self._send_json({"error": "Item not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                current_list = list(target.get(field) or [])
+                if person in current_list:
+                    current_list = [p for p in current_list if p != person]
+                else:
+                    current_list.append(person)
+                target[field] = current_list
+                target["updatedBy"] = person
+                target["updatedAt"] = now_iso()
+                save_state(state)
+            self._send_json(state)
+            return
+
+        if path == "/api/update":
+            kind = body.get("kind")
+            item_id = body.get("id")
+            is_new = bool(body.get("isNew"))
+            updated_by = (body.get("updatedBy") or "Family").strip()
+            fields = body.get("fields") or {}
+            append_notes = body.get("appendNotes") or {}
+            remove_note_ids = body.get("removeNoteIds") or {}
+
+            if kind not in ("itinerary", "meals", "ideas", "travel"):
+                self._send_json({"error": "Invalid kind"}, status=HTTPStatus.BAD_REQUEST)
+                return
+
+            with STATE_LOCK:
+                state = load_state()
+                items = state.setdefault(kind, [])
+
+                if is_new:
+                    if kind not in ("ideas", "travel"):
+                        self._send_json({"error": "Cannot create slot"}, status=HTTPStatus.BAD_REQUEST)
+                        return
+                    new_id = f"{kind[:3]}-{int(time.time())}-{uuid.uuid4().hex[:6]}"
+                    if kind == "ideas":
+                        target = {
+                            "id": new_id,
+                            "idea": "",
+                            "suggestedBy": updated_by,
+                            "preferredTime": "",
+                            "details": [],
+                            "interested": [updated_by],
+                            "status": "Idea",
+                            "updatedBy": updated_by,
+                            "updatedAt": now_iso(),
+                        }
+                    else:
+                        target = {
+                            "id": new_id,
+                            "group": updated_by,
+                            "peopleCount": "1",
+                            "arrival": "",
+                            "departure": "",
+                            "notes": [],
+                            "updatedBy": updated_by,
+                            "updatedAt": now_iso(),
+                        }
+                    items.insert(0, target) if kind == "ideas" else items.append(target)
+                else:
+                    target = next((x for x in items if x.get("id") == item_id), None)
+                    if not target:
+                        self._send_json({"error": "Item not found"}, status=HTTPStatus.NOT_FOUND)
+                        return
+
+                for k, v in fields.items():
+                    if v is not None:
+                        target[k] = v
+
+                for note_field, remove_ids in remove_note_ids.items():
+                    if remove_ids and isinstance(target.get(note_field), list):
+                        remove_set = set(remove_ids)
+                        target[note_field] = [n for n in target[note_field] if n.get("id") not in remove_set]
+
+                for note_field, note_text in append_notes.items():
+                    text = (note_text or "").strip()
+                    if text:
+                        lst = list(target.get(note_field) or [])
+                        lst.append({
+                            "id": f"n-{uuid.uuid4().hex[:8]}",
+                            "author": updated_by,
+                            "text": text,
+                            "ts": now_iso(),
+                        })
+                        target[note_field] = lst
+
+                target["updatedBy"] = updated_by
+                target["updatedAt"] = now_iso()
+                save_state(state)
+            self._send_json(state)
+            return
+
+        self._send_json({"error": "Not found"}, status=HTTPStatus.NOT_FOUND)
+
+
+def main():
+    port = int(os.environ.get("PORT", "8080"))
+    server = ThreadingHTTPServer(("0.0.0.0", port), FamilyHandler)
+    print(f"Family Christmas 2026 running at http://0.0.0.0:{port}")
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
