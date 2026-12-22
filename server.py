@@ -122,11 +122,38 @@ class FamilyHandler(SimpleHTTPRequestHandler):
                 items = state.setdefault(kind, [])
 
                 if is_new:
-                    if kind not in ("ideas", "travel"):
-                        self._send_json({"error": "Cannot create slot"}, status=HTTPStatus.BAD_REQUEST)
-                        return
                     new_id = f"{kind[:3]}-{int(time.time())}-{uuid.uuid4().hex[:6]}"
-                    if kind == "ideas":
+                    if kind == "itinerary":
+                        target = {
+                            "id": new_id,
+                            "dayId": fields.get("dayId") or "mon-21",
+                            "date": fields.get("date") or "Mon, Dec 21",
+                            "partOfDay": fields.get("partOfDay") or "Afternoon",
+                            "time": "",
+                            "activity": "",
+                            "where": "",
+                            "who": [],
+                            "status": "Idea",
+                            "notes": [],
+                            "updatedBy": updated_by,
+                            "updatedAt": now_iso(),
+                        }
+                        items.append(target)
+                    elif kind == "meals":
+                        target = {
+                            "id": new_id,
+                            "dayId": fields.get("dayId") or "mon-21",
+                            "date": fields.get("date") or "Mon, Dec 21",
+                            "meal": fields.get("meal") or "Dinner",
+                            "menu": "",
+                            "hosts": [],
+                            "bringing": [],
+                            "dietary": [],
+                            "updatedBy": updated_by,
+                            "updatedAt": now_iso(),
+                        }
+                        items.append(target)
+                    elif kind == "ideas":
                         target = {
                             "id": new_id,
                             "idea": "",
@@ -138,6 +165,7 @@ class FamilyHandler(SimpleHTTPRequestHandler):
                             "updatedBy": updated_by,
                             "updatedAt": now_iso(),
                         }
+                        items.insert(0, target)
                     else:
                         target = {
                             "id": new_id,
@@ -149,7 +177,7 @@ class FamilyHandler(SimpleHTTPRequestHandler):
                             "updatedBy": updated_by,
                             "updatedAt": now_iso(),
                         }
-                    items.insert(0, target) if kind == "ideas" else items.append(target)
+                        items.append(target)
                 else:
                     target = next((x for x in items if x.get("id") == item_id), None)
                     if not target:

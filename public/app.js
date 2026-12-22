@@ -331,9 +331,16 @@
     `;
   }
 
+  const PART_ORDER = { Morning: 0, Afternoon: 1, Evening: 2 };
+  const MEAL_ORDER = { Breakfast: 0, Lunch: 1, Dinner: 2, Snack: 3 };
+
   function renderDayContent(day) {
-    let dayItin = state.itinerary.filter((x) => x.dayId === day.id);
-    let dayMeals = state.meals.filter((x) => x.dayId === day.id);
+    let dayItin = state.itinerary
+      .filter((x) => x.dayId === day.id)
+      .sort((a, b) => (PART_ORDER[a.partOfDay] ?? 9) - (PART_ORDER[b.partOfDay] ?? 9));
+    let dayMeals = state.meals
+      .filter((x) => x.dayId === day.id)
+      .sort((a, b) => (MEAL_ORDER[a.meal] ?? 9) - (MEAL_ORDER[b.meal] ?? 9));
     let earlierBtn = '';
 
     if (day.id === 'mon-21' && !showMonMorning) {
@@ -435,18 +442,30 @@
           }
         `
           : '';
-      return upcomingHtml + pastHtml;
+      return `
+        <button type="button" class="add-banner-btn" id="add-day-item-btn">
+          ＋ Add New Item (Activity, Meal, Idea, Travel)
+        </button>
+        ${upcomingHtml + pastHtml}
+      `;
     }
     const day = state.days.find((d) => d.id === selectedDayId) || upcoming[0] || state.days[0];
     const isPastDay = past.some((d) => d.id === day.id);
-    return isPastDay ? `<div class="is-past-section">${renderDayContent(day)}</div>` : renderDayContent(day);
+    const addBtn = `
+      <button type="button" class="add-banner-btn" id="add-day-item-btn">
+        ＋ Add New Item (Activity, Meal, Idea, Travel)
+      </button>
+    `;
+    return addBtn + (isPastDay ? `<div class="is-past-section">${renderDayContent(day)}</div>` : renderDayContent(day));
   }
 
   function renderMealsTab() {
     $('#day-bar-wrap').style.display = 'none';
     const { upcoming, past } = splitDays(state.days);
     const renderMealsForDay = (d) => {
-      let dayMeals = state.meals.filter((x) => x.dayId === d.id);
+      let dayMeals = state.meals
+        .filter((x) => x.dayId === d.id)
+        .sort((a, b) => (MEAL_ORDER[a.meal] ?? 9) - (MEAL_ORDER[b.meal] ?? 9));
       if (d.id === 'mon-21' && !showMonMorning) {
         dayMeals = dayMeals.filter((x) => x.meal === 'Dinner');
       }
@@ -455,6 +474,11 @@
         ${dayMeals.map(renderMealCard).join('')}
       `;
     };
+    const addBtn = `
+      <button type="button" class="add-banner-btn" id="add-meal-item-btn">
+        ＋ Add New Meal
+      </button>
+    `;
     const upcomingHtml = upcoming.map(renderMealsForDay).join('');
     const pastHtml =
       past.length > 0
@@ -465,7 +489,7 @@
         ${showPastDays ? `<div class="is-past-section">${past.map(renderMealsForDay).join('')}</div>` : ''}
       `
         : '';
-    return upcomingHtml + pastHtml;
+    return addBtn + upcomingHtml + pastHtml;
   }
 
   function renderIdeasTab() {
@@ -574,6 +598,14 @@
         render();
       });
     }
+    const addDayItemBtn = $('#add-day-item-btn');
+    if (addDayItemBtn) {
+      addDayItemBtn.addEventListener('click', () => requireUser(() => openEditModal('itinerary', null, true)));
+    }
+    const addMealItemBtn = $('#add-meal-item-btn');
+    if (addMealItemBtn) {
+      addMealItemBtn.addEventListener('click', () => requireUser(() => openEditModal('meals', null, true)));
+    }
     const addIdeaBtn = $('#add-idea-btn');
     if (addIdeaBtn) {
       addIdeaBtn.addEventListener('click', () => requireUser(() => openEditModal('ideas', null, true)));
@@ -643,10 +675,61 @@
       if (!item) return;
     }
 
+    const defaultDayId = selectedDayId !== 'all' ? selectedDayId : getDefaultDayId();
+    const defaultDayObj = state.days.find((d) => d.id === defaultDayId) || state.days[0];
+
+    const typeSelectorHtml = isNew
+      ? `
+        <div class="field-group">
+          <label class="field-label" for="f-new-type">Item type</label>
+          <select id="f-new-type" class="select">
+            <option value="itinerary" ${kind === 'itinerary' ? 'selected' : ''}>🗓️ Activity (Itinerary)</option>
+            <option value="meals" ${kind === 'meals' ? 'selected' : ''}>🍽️ Meal</option>
+            <option value="ideas" ${kind === 'ideas' ? 'selected' : ''}>💡 Idea / Request</option>
+            <option value="travel" ${kind === 'travel' ? 'selected' : ''}>✈️ Travel Group</option>
+          </select>
+        </div>
+      `
+      : '';
+
     if (kind === 'itinerary') {
-      $('#edit-title').textContent = `${item.date} — ${item.partOfDay}`;
+      item = item || {
+        dayId: defaultDayObj.id,
+        date: defaultDayObj.fullLabel,
+        partOfDay: 'Afternoon',
+        time: '',
+        activity: '',
+        where: '',
+        who: [currentUser],
+        status: 'Idea',
+        notes: [],
+      };
+      $('#edit-title').textContent = isNew ? 'Add New Activity' : `${item.date} — ${item.partOfDay}`;
       $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
       fieldsEl.innerHTML = `
+        ${typeSelectorHtml}
+        ${
+          isNew
+            ? `
+          <div class="field-group">
+            <label class="field-label" for="f-day-id">Date</label>
+            <select id="f-day-id" class="select">
+              ${state.days
+                .map((d) => `<option value="${d.id}" ${item.dayId === d.id ? 'selected' : ''}>${escapeHtml(d.fullLabel)}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="f-part-of-day">Part of day</label>
+            <select id="f-part-of-day" class="select">
+              ${['Morning', 'Afternoon', 'Evening']
+                .map((p) => `<option value="${p}" ${item.partOfDay === p ? 'selected' : ''}>${p}</option>`)
+                .join('')}
+            </select>
+          </div>
+        `
+            : ''
+        }
         <div class="field-group">
           <label class="field-label" for="f-activity">Activity / plan</label>
           <input id="f-activity" class="input" type="text" value="${escapeHtml(item.activity)}" placeholder="e.g. Lights at Botanical Gardens" />
@@ -686,9 +769,41 @@
         </div>
       `;
     } else if (kind === 'meals') {
-      $('#edit-title').textContent = `${item.date} — ${item.meal}`;
+      item = item || {
+        dayId: defaultDayObj.id,
+        date: defaultDayObj.fullLabel,
+        meal: 'Dinner',
+        menu: '',
+        hosts: [currentUser],
+        bringing: [],
+        dietary: [],
+      };
+      $('#edit-title').textContent = isNew ? 'Add New Meal' : `${item.date} — ${item.meal}`;
       $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
       fieldsEl.innerHTML = `
+        ${typeSelectorHtml}
+        ${
+          isNew
+            ? `
+          <div class="field-group">
+            <label class="field-label" for="f-day-id">Date</label>
+            <select id="f-day-id" class="select">
+              ${state.days
+                .map((d) => `<option value="${d.id}" ${item.dayId === d.id ? 'selected' : ''}>${escapeHtml(d.fullLabel)}</option>`)
+                .join('')}
+            </select>
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="f-meal-slot">Meal</label>
+            <select id="f-meal-slot" class="select">
+              ${['Breakfast', 'Lunch', 'Dinner', 'Snack']
+                .map((m) => `<option value="${m}" ${item.meal === m ? 'selected' : ''}>${m}</option>`)
+                .join('')}
+            </select>
+          </div>
+        `
+            : ''
+        }
         <div class="field-group">
           <label class="field-label" for="f-menu">Menu / plan</label>
           <textarea id="f-menu" class="textarea" placeholder="What's on the menu?">${escapeHtml(item.menu)}</textarea>
@@ -713,6 +828,7 @@
       $('#edit-title').textContent = isNew ? 'Add New Idea' : 'Edit Idea';
       $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
       fieldsEl.innerHTML = `
+        ${typeSelectorHtml}
         <div class="field-group">
           <label class="field-label" for="f-idea">Idea / request</label>
           <input id="f-idea" class="input" type="text" required value="${escapeHtml(item.idea)}" placeholder="e.g. Desert Museum" />
@@ -755,6 +871,7 @@
       $('#edit-title').textContent = isNew ? 'Add Travel Group' : `Travel — ${item.group}`;
       $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
       fieldsEl.innerHTML = `
+        ${typeSelectorHtml}
         <div class="field-group">
           <label class="field-label" for="f-group">Family member / group</label>
           <input id="f-group" class="input" type="text" required value="${escapeHtml(item.group)}" placeholder="e.g. Max" />
@@ -777,6 +894,14 @@
           <textarea id="f-new-note" class="textarea" placeholder="Add travel or accommodation note as ${escapeHtml(currentUser)}…"></textarea>
         </div>
       `;
+    }
+
+    // Wire item type switcher when creating new item
+    const typeSelect = $('#f-new-type');
+    if (typeSelect) {
+      typeSelect.addEventListener('change', () => {
+        openEditModal(typeSelect.value, null, true);
+      });
     }
 
     // Wire location Reset and Google/Apple Maps lookup buttons
@@ -859,6 +984,13 @@
           status: $('#f-status').value,
           who: getSelectedChips('who'),
         };
+        if (isNew) {
+          const dayId = $('#f-day-id').value;
+          const dayObj = state.days.find((d) => d.id === dayId);
+          payload.fields.dayId = dayId;
+          payload.fields.date = dayObj ? dayObj.fullLabel : 'Mon, Dec 21';
+          payload.fields.partOfDay = $('#f-part-of-day').value;
+        }
         const newNote = $('#f-new-note').value.trim();
         if (newNote) payload.appendNotes.notes = newNote;
         payload.removeNoteIds.notes = getRemovedNoteIds('notes');
@@ -867,6 +999,13 @@
           menu: $('#f-menu').value.trim(),
           hosts: getSelectedChips('hosts'),
         };
+        if (isNew) {
+          const dayId = $('#f-day-id').value;
+          const dayObj = state.days.find((d) => d.id === dayId);
+          payload.fields.dayId = dayId;
+          payload.fields.date = dayObj ? dayObj.fullLabel : 'Mon, Dec 21';
+          payload.fields.meal = $('#f-meal-slot').value;
+        }
         const newBringing = $('#f-new-bringing').value.trim();
         const newDietary = $('#f-new-dietary').value.trim();
         if (newBringing) payload.appendNotes.bringing = newBringing;

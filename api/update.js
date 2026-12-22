@@ -23,11 +23,38 @@ export default async function handler(req, res) {
 
     let target;
     if (isNew) {
-      if (kind !== 'ideas' && kind !== 'travel') {
-        return res.status(400).json({ error: 'Cannot create slot' });
-      }
       const newId = `${kind.slice(0, 3)}-${Math.floor(Date.now() / 1000)}-${crypto.randomBytes(3).toString('hex')}`;
-      if (kind === 'ideas') {
+      if (kind === 'itinerary') {
+        target = {
+          id: newId,
+          dayId: fields.dayId || 'mon-21',
+          date: fields.date || 'Mon, Dec 21',
+          partOfDay: fields.partOfDay || 'Afternoon',
+          time: '',
+          activity: '',
+          where: '',
+          who: [],
+          status: 'Idea',
+          notes: [],
+          updatedBy,
+          updatedAt: nowIso(),
+        };
+        items.push(target);
+      } else if (kind === 'meals') {
+        target = {
+          id: newId,
+          dayId: fields.dayId || 'mon-21',
+          date: fields.date || 'Mon, Dec 21',
+          meal: fields.meal || 'Dinner',
+          menu: '',
+          hosts: [],
+          bringing: [],
+          dietary: [],
+          updatedBy,
+          updatedAt: nowIso(),
+        };
+        items.push(target);
+      } else if (kind === 'ideas') {
         target = {
           id: newId,
           idea: '',
