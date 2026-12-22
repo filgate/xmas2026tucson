@@ -831,6 +831,22 @@ button {
   color: #FFFFFF;
 }
 
+.btn-danger {
+  width: 100%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border: 1px solid #F3C6C6;
+}
+
+.btn-danger.confirming {
+  background: var(--accent);
+  color: #FFFFFF;
+}
+
+.btn-danger.hidden {
+  display: none;
+}
+
 /* Toast */
 .toast {
   position: fixed;

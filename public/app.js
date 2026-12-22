@@ -103,38 +103,13 @@
     $('#maps-modal').classList.remove('hidden');
   }
 
-  function formatPhotonFeature(feat) {
-    const p = feat.properties || {};
-    const streetPart = [p.housenumber, p.street].filter(Boolean).join(' ');
-    const title = p.name || streetPart || p.city || 'Tucson, AZ';
-    const parts = [];
-    if (p.name && streetPart) parts.push(streetPart);
-    if (p.city) parts.push(p.city);
-    if (p.state) parts.push(p.state);
-    if (p.postcode) parts.push(p.postcode);
-    const sub = parts.join(', ');
-    const full = [title, sub].filter(Boolean).join(', ');
-    return { title, sub, full };
-  }
-
   async function fetchTucsonSuggestions(query) {
     const q = query.trim();
     if (q.length < 2) return [];
-    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=32.2226&lon=-110.9747&bbox=-111.3,31.95,-110.65,32.5&limit=6&lang=en`;
-    const res = await fetch(url);
+    const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
     if (!res.ok) return [];
     const data = await res.json();
-    const features = data.features || [];
-    const seen = new Set();
-    const results = [];
-    for (const f of features) {
-      const item = formatPhotonFeature(f);
-      if (item.full && !seen.has(item.full)) {
-        seen.add(item.full);
-        results.push(item);
-      }
-    }
-    return results;
+    return data.results || [];
   }
 
   function showToast(msg) {
@@ -1032,6 +1007,14 @@
       });
     });
 
+    const deleteBtn = $('#edit-delete-btn');
+    if (deleteBtn) {
+      deleteBtn.classList.toggle('hidden', Boolean(isNew));
+      deleteBtn.classList.remove('confirming');
+      deleteBtn.textContent = '🗑️ Delete Item';
+      deleteBtn.disabled = false;
+    }
+
     $('#edit-modal').classList.remove('hidden');
   }
 
@@ -1150,6 +1133,27 @@
   $('#user-pill-btn').addEventListener('click', openIdentityModal);
   $('#edit-close-btn').addEventListener('click', closeEditModal);
   $('#edit-cancel-btn').addEventListener('click', closeEditModal);
+  $('#edit-delete-btn').addEventListener('click', async () => {
+    if (!editContext || editContext.isNew) return;
+    const btn = $('#edit-delete-btn');
+    if (!btn.classList.contains('confirming')) {
+      btn.classList.add('confirming');
+      btn.textContent = 'Tap again to confirm delete';
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = 'Deleting…';
+    try {
+      await apiPost('/api/delete', { kind: editContext.kind, id: editContext.id });
+      closeEditModal();
+      showToast('Item deleted');
+    } catch {
+      btn.disabled = false;
+      btn.classList.remove('confirming');
+      btn.textContent = '🗑️ Delete Item';
+      showToast('Delete failed — please try again');
+    }
+  });
   $('#edit-form').addEventListener('submit', handleFormSubmit);
 
   // Close modals on backdrop click

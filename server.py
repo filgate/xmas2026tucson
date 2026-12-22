@@ -6,6 +6,8 @@ import os
 import threading
 import time
 import uuid
+import urllib.parse
+import urllib.request
 from datetime import datetime, timezone
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -63,6 +65,41 @@ class FamilyHandler(SimpleHTTPRequestHandler):
             with STATE_LOCK:
                 state = load_state()
             self._send_json(state)
+            return
+        if self.path.split("?")[0] == "/api/places":
+            parsed = urllib.parse.urlparse(self.path)
+            qs = urllib.parse.parse_qs(parsed.query)
+            q = (qs.get("q") or [""])[0].strip()
+            results = []
+            if len(q) >= 2:
+                try:
+                    url = (
+                        "https://photon.komoot.io/api/?q="
+                        + urllib.parse.quote(q)
+                        + "&lat=32.2226&lon=-110.9747&bbox=-111.3,31.95,-110.65,32.5&limit=6&lang=en"
+                    )
+                    req = urllib.request.Request(url, headers={"User-Agent": "FamilyChristmas2026/1.0"})
+                    with urllib.request.urlopen(req, timeout=5) as resp:
+                        data = json.loads(resp.read().decode("utf-8"))
+                    seen = set()
+                    for feat in data.get("features") or []:
+                        p = feat.get("properties") or {}
+                        street_part = " ".join(x for x in [p.get("housenumber"), p.get("street")] if x)
+                        title = p.get("name") or street_part or p.get("city") or "Tucson, AZ"
+                        parts = []
+                        if p.get("name") and street_part:
+                            parts.append(street_part)
+                        for k in ("city", "state", "postcode"):
+                            if p.get(k):
+                                parts.append(p[k])
+                        sub = ", ".join(parts)
+                        full = ", ".join(x for x in [title, sub] if x)
+                        if full and full not in seen:
+                            seen.add(full)
+                            results.append({"title": title, "sub": sub, "full": full})
+                except Exception:
+                    pass
+            self._send_json({"results": results})
             return
         if self.path == "/":
             self.path = "/index.html"
@@ -207,6 +244,24 @@ class FamilyHandler(SimpleHTTPRequestHandler):
 
                 target["updatedBy"] = updated_by
                 target["updatedAt"] = now_iso()
+                save_state(state)
+            self._send_json(state)
+            return
+
+        if path == "/api/delete":
+            kind = body.get("kind")
+            item_id = body.get("id")
+            if kind not in ("itinerary", "meals", "ideas", "travel") or not item_id:
+                self._send_json({"error": "Missing kind or id"}, status=HTTPStatus.BAD_REQUEST)
+                return
+            with STATE_LOCK:
+                state = load_state()
+                items = state.get(kind, [])
+                next_items = [x for x in items if x.get("id") != item_id]
+                if len(next_items) == len(items):
+                    self._send_json({"error": "Item not found"}, status=HTTPStatus.NOT_FOUND)
+                    return
+                state[kind] = next_items
                 save_state(state)
             self._send_json(state)
             return
