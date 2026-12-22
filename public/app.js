@@ -2,11 +2,51 @@
   const STORAGE_USER_KEY = 'fc2026_current_user';
   const STORAGE_DAY_KEY = 'fc2026_selected_day';
 
+  const DAY_NUM_MAP = {
+    'mon-21': 21,
+    'tue-22': 22,
+    'wed-23': 23,
+    'thu-24': 24,
+    'fri-25': 25,
+    'sat-26': 26,
+  };
+
+  function getTodayDayNum() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = now.getMonth() + 1;
+    const d = now.getDate();
+    if (y < 2026 || (y === 2026 && m < 12)) return 21;
+    if (y > 2026 || (y === 2026 && m === 12 && d > 26)) return 27;
+    return d;
+  }
+
+  function getDefaultDayId() {
+    const todayNum = getTodayDayNum();
+    if (todayNum <= 21) return 'mon-21';
+    if (todayNum >= 26) return 'sat-26';
+    const match = Object.entries(DAY_NUM_MAP).find(([, num]) => num === todayNum);
+    return match ? match[0] : 'mon-21';
+  }
+
+  function splitDays(days) {
+    const todayNum = getTodayDayNum();
+    const upcoming = [];
+    const past = [];
+    days.forEach((d) => {
+      const num = DAY_NUM_MAP[d.id] ?? 21;
+      if (num < todayNum) past.push(d);
+      else upcoming.push(d);
+    });
+    return { upcoming, past };
+  }
+
   let state = null;
   let currentUser = localStorage.getItem(STORAGE_USER_KEY) || '';
   let activeTab = 'days'; // 'days' | 'meals' | 'ideas' | 'travel'
-  let selectedDayId = localStorage.getItem(STORAGE_DAY_KEY) || 'mon-21';
+  let selectedDayId = getDefaultDayId();
   let showMonMorning = false;
+  let showPastDays = false;
   let editContext = null; // { kind, id, isNew }
   let pendingActionAfterIdentity = null;
 
@@ -303,24 +343,44 @@
   function renderDaysTab() {
     $('#day-bar-wrap').style.display = 'block';
     const dayBar = $('#day-bar');
+    const { upcoming, past } = splitDays(state.days);
     const pills = [
-      ...state.days.map(
+      ...upcoming.map(
         (d) =>
           `<button type="button" class="day-pill ${selectedDayId === d.id ? 'active' : ''}" data-day="${d.id}">${escapeHtml(d.label)}</button>`
       ),
       `<button type="button" class="day-pill ${selectedDayId === 'all' ? 'active' : ''}" data-day="all">All Days</button>`,
+      ...(past.length > 0
+        ? [
+            `<button type="button" class="day-pill past-toggle-pill ${showPastDays ? 'active' : ''}" id="toggle-past-days-bar">${
+              showPastDays ? 'Hide Past' : `Past (${past.length})`
+            }</button>`,
+          ]
+        : []),
+      ...(showPastDays
+        ? past.map(
+            (d) =>
+              `<button type="button" class="day-pill is-past ${selectedDayId === d.id ? 'active' : ''}" data-day="${d.id}">${escapeHtml(d.label)}</button>`
+          )
+        : []),
     ];
     dayBar.innerHTML = pills.join('');
-    dayBar.querySelectorAll('.day-pill').forEach((btn) => {
+    dayBar.querySelectorAll('.day-pill[data-day]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedDayId = btn.dataset.day;
-        localStorage.setItem(STORAGE_DAY_KEY, selectedDayId);
         render();
       });
     });
+    const pastBarBtn = $('#toggle-past-days-bar');
+    if (pastBarBtn) {
+      pastBarBtn.addEventListener('click', () => {
+        showPastDays = !showPastDays;
+        render();
+      });
+    }
 
     if (selectedDayId === 'all') {
-      return state.days
+      const upcomingHtml = upcoming
         .map(
           (d) => `
           <div class="day-banner"><span>${escapeHtml(d.fullLabel)}</span></div>
@@ -328,25 +388,59 @@
         `
         )
         .join('');
+      const pastHtml =
+        past.length > 0
+          ? `
+          <button type="button" class="toggle-earlier-btn" id="toggle-past-days-list">
+            ${showPastDays ? `Hide ${past.length} previous day(s)` : `Show ${past.length} previous day(s)`}
+          </button>
+          ${
+            showPastDays
+              ? `<div class="is-past-section">
+                  ${past
+                    .map(
+                      (d) => `
+                    <div class="day-banner is-past-banner"><span>${escapeHtml(d.fullLabel)} (Past)</span></div>
+                    ${renderDayContent(d)}
+                  `
+                    )
+                    .join('')}
+                </div>`
+              : ''
+          }
+        `
+          : '';
+      return upcomingHtml + pastHtml;
     }
-    const day = state.days.find((d) => d.id === selectedDayId) || state.days[0];
-    return renderDayContent(day);
+    const day = state.days.find((d) => d.id === selectedDayId) || upcoming[0] || state.days[0];
+    const isPastDay = past.some((d) => d.id === day.id);
+    return isPastDay ? `<div class="is-past-section">${renderDayContent(day)}</div>` : renderDayContent(day);
   }
 
   function renderMealsTab() {
     $('#day-bar-wrap').style.display = 'none';
-    return state.days
-      .map((d) => {
-        let dayMeals = state.meals.filter((x) => x.dayId === d.id);
-        if (d.id === 'mon-21' && !showMonMorning) {
-          dayMeals = dayMeals.filter((x) => x.meal === 'Dinner');
-        }
-        return `
-          <div class="day-banner"><span>${escapeHtml(d.fullLabel)}</span></div>
-          ${dayMeals.map(renderMealCard).join('')}
-        `;
-      })
-      .join('');
+    const { upcoming, past } = splitDays(state.days);
+    const renderMealsForDay = (d) => {
+      let dayMeals = state.meals.filter((x) => x.dayId === d.id);
+      if (d.id === 'mon-21' && !showMonMorning) {
+        dayMeals = dayMeals.filter((x) => x.meal === 'Dinner');
+      }
+      return `
+        <div class="day-banner"><span>${escapeHtml(d.fullLabel)}</span></div>
+        ${dayMeals.map(renderMealCard).join('')}
+      `;
+    };
+    const upcomingHtml = upcoming.map(renderMealsForDay).join('');
+    const pastHtml =
+      past.length > 0
+        ? `
+        <button type="button" class="toggle-earlier-btn" id="toggle-past-days-list">
+          ${showPastDays ? `Hide ${past.length} previous day(s)` : `Show ${past.length} previous day(s)`}
+        </button>
+        ${showPastDays ? `<div class="is-past-section">${past.map(renderMealsForDay).join('')}</div>` : ''}
+      `
+        : '';
+    return upcomingHtml + pastHtml;
   }
 
   function renderIdeasTab() {
@@ -444,6 +538,13 @@
     if (monBtn) {
       monBtn.addEventListener('click', () => {
         showMonMorning = !showMonMorning;
+        render();
+      });
+    }
+    const pastListBtn = $('#toggle-past-days-list');
+    if (pastListBtn) {
+      pastListBtn.addEventListener('click', () => {
+        showPastDays = !showPastDays;
         render();
       });
     }

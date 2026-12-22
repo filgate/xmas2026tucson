@@ -150,6 +150,36 @@ button {
   color: #FFFFFF;
 }
 
+.day-pill.is-past {
+  background: #ECEAE4;
+  color: #7B818C;
+  border-style: dashed;
+  opacity: 0.78;
+}
+
+.day-pill.is-past.active {
+  background: #6B7280;
+  border-color: #6B7280;
+  color: #FFFFFF;
+  opacity: 1;
+}
+
+.day-pill.past-toggle-pill {
+  background: #F3F1EC;
+  color: var(--text-muted);
+  font-size: 0.82rem;
+}
+
+.is-past-section {
+  opacity: 0.58;
+  filter: grayscale(0.75);
+}
+
+.is-past-banner {
+  background: #E5E7EB;
+  color: #4B5563;
+}
+
 /* Main Content */
 .main-content {
   max-width: 720px;
