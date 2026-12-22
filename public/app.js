@@ -69,16 +69,33 @@
     );
   }
 
-  function mapsUrl(query) {
+  function withTucson(query) {
     const q = (query || '').trim();
     if (!q) return '';
-    const withCity = /tucson/i.test(q) ? q : `${q}, Tucson, AZ`;
-    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(withCity)}`;
+    return /tucson/i.test(q) ? q : `${q}, Tucson, AZ`;
+  }
+
+  function googleMapsRouteUrl(query) {
+    const full = withTucson(query);
+    return full ? `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(full)}` : '';
+  }
+
+  function appleMapsRouteUrl(query) {
+    const full = withTucson(query);
+    return full ? `https://maps.apple.com/?daddr=${encodeURIComponent(full)}` : '';
   }
 
   function renderLocationLink(where) {
     if (!where) return '';
-    return `<div class="card-meta"><a class="meta-item map-link" href="${mapsUrl(where)}" target="_blank" rel="noopener noreferrer">📍 ${escapeHtml(where)} ↗</a></div>`;
+    return `
+      <div class="location-block">
+        <div class="location-text">📍 ${escapeHtml(where)}</div>
+        <div class="map-route-row">
+          <a class="map-route-pill" href="${googleMapsRouteUrl(where)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
+          <a class="map-route-pill" href="${appleMapsRouteUrl(where)}" target="_blank" rel="noopener noreferrer">Apple Maps ↗</a>
+        </div>
+      </div>
+    `;
   }
 
   function showToast(msg) {
@@ -640,8 +657,14 @@
         </div>
         <div class="field-group">
           <label class="field-label" for="f-where">Where / address</label>
-          <input id="f-where" class="input" type="text" value="${escapeHtml(item.where)}" placeholder="Address or place name (Tucson, AZ)" />
-          <button type="button" class="map-lookup-btn" data-map-fallback="f-activity">🗺️ Search address on Google Maps</button>
+          <div class="input-with-reset">
+            <input id="f-where" class="input" type="text" value="${escapeHtml(item.where)}" placeholder="Address or place name (Tucson, AZ)" />
+            <button type="button" class="reset-field-btn" id="clear-where-btn" title="Reset location">Reset</button>
+          </div>
+          <div class="map-lookup-row">
+            <button type="button" class="map-lookup-btn" data-map-provider="google" data-map-fallback="f-activity">🗺️ Search Google Maps</button>
+            <button type="button" class="map-lookup-btn" data-map-provider="apple" data-map-fallback="f-activity">🍎 Search Apple Maps</button>
+          </div>
         </div>
         <div class="field-group">
           <label class="field-label" for="f-status">Status</label>
@@ -696,8 +719,14 @@
         </div>
         <div class="field-group">
           <label class="field-label" for="f-where">Where / address</label>
-          <input id="f-where" class="input" type="text" value="${escapeHtml(item.where || '')}" placeholder="Address or place name (Tucson, AZ)" />
-          <button type="button" class="map-lookup-btn" data-map-fallback="f-idea">🗺️ Search address on Google Maps</button>
+          <div class="input-with-reset">
+            <input id="f-where" class="input" type="text" value="${escapeHtml(item.where || '')}" placeholder="Address or place name (Tucson, AZ)" />
+            <button type="button" class="reset-field-btn" id="clear-where-btn" title="Reset location">Reset</button>
+          </div>
+          <div class="map-lookup-row">
+            <button type="button" class="map-lookup-btn" data-map-provider="google" data-map-fallback="f-idea">🗺️ Search Google Maps</button>
+            <button type="button" class="map-lookup-btn" data-map-provider="apple" data-map-fallback="f-idea">🍎 Search Apple Maps</button>
+          </div>
         </div>
         <div class="field-group">
           <label class="field-label" for="f-pref-time">Preferred day / time</label>
@@ -750,17 +779,30 @@
       `;
     }
 
-    // Wire Google Maps lookup button
-    const mapBtn = fieldsEl.querySelector('.map-lookup-btn');
-    if (mapBtn) {
+    // Wire location Reset and Google/Apple Maps lookup buttons
+    const clearWhereBtn = $('#clear-where-btn');
+    if (clearWhereBtn) {
+      clearWhereBtn.addEventListener('click', () => {
+        const whereInput = $('#f-where');
+        if (whereInput) {
+          whereInput.value = '';
+          whereInput.focus();
+        }
+      });
+    }
+    fieldsEl.querySelectorAll('.map-lookup-btn').forEach((mapBtn) => {
       mapBtn.addEventListener('click', () => {
         const whereVal = ($('#f-where')?.value || '').trim();
         const fallbackId = mapBtn.dataset.mapFallback;
         const fallbackVal = fallbackId ? ($(`#${fallbackId}`)?.value || '').trim() : '';
         const query = whereVal || fallbackVal || 'Tucson, AZ';
-        window.open(mapsUrl(query), '_blank', 'noopener,noreferrer');
+        const url =
+          mapBtn.dataset.mapProvider === 'apple'
+            ? appleMapsRouteUrl(query)
+            : googleMapsRouteUrl(query);
+        window.open(url, '_blank', 'noopener,noreferrer');
       });
-    }
+    });
 
     // Wire chip toggles
     fieldsEl.querySelectorAll('.chip-toggle').forEach((btn) => {

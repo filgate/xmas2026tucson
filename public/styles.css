@@ -330,15 +330,65 @@ button {
   gap: 4px;
 }
 
-.map-link {
-  color: var(--primary-light);
+.location-block {
+  margin-bottom: 8px;
+}
+
+.location-text {
+  font-size: 0.88rem;
+  color: var(--text);
+  font-weight: 500;
+  margin-bottom: 5px;
+}
+
+.map-route-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.map-route-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  border: 1px solid var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.8rem;
   font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration: none;
+}
+
+.input-with-reset {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.input-with-reset .input {
+  flex: 1;
+}
+
+.reset-field-btn {
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.map-lookup-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .map-lookup-btn {
-  align-self: flex-start;
   padding: 6px 10px;
   border-radius: 8px;
   background: var(--surface-alt);
