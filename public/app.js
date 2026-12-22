@@ -89,13 +89,52 @@
     if (!where) return '';
     return `
       <div class="location-block">
-        <div class="location-text">📍 ${escapeHtml(where)}</div>
-        <div class="map-route-row">
-          <a class="map-route-pill" href="${googleMapsRouteUrl(where)}" target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
-          <a class="map-route-pill" href="${appleMapsRouteUrl(where)}" target="_blank" rel="noopener noreferrer">Apple Maps ↗</a>
-        </div>
+        <button type="button" class="location-btn" data-open-maps="${escapeHtml(where)}">
+          📍 ${escapeHtml(where)} ↗
+        </button>
       </div>
     `;
+  }
+
+  function openMapsModal(where) {
+    $('#maps-address-label').textContent = where;
+    $('#maps-google-link').href = googleMapsRouteUrl(where);
+    $('#maps-apple-link').href = appleMapsRouteUrl(where);
+    $('#maps-modal').classList.remove('hidden');
+  }
+
+  function formatPhotonFeature(feat) {
+    const p = feat.properties || {};
+    const streetPart = [p.housenumber, p.street].filter(Boolean).join(' ');
+    const title = p.name || streetPart || p.city || 'Tucson, AZ';
+    const parts = [];
+    if (p.name && streetPart) parts.push(streetPart);
+    if (p.city) parts.push(p.city);
+    if (p.state) parts.push(p.state);
+    if (p.postcode) parts.push(p.postcode);
+    const sub = parts.join(', ');
+    const full = [title, sub].filter(Boolean).join(', ');
+    return { title, sub, full };
+  }
+
+  async function fetchTucsonSuggestions(query) {
+    const q = query.trim();
+    if (q.length < 2) return [];
+    const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=32.2226&lon=-110.9747&bbox=-111.3,31.95,-110.65,32.5&limit=6&lang=en`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const features = data.features || [];
+    const seen = new Set();
+    const results = [];
+    for (const f of features) {
+      const item = formatPhotonFeature(f);
+      if (item.full && !seen.has(item.full)) {
+        seen.add(item.full);
+        results.push(item);
+      }
+    }
+    return results;
   }
 
   function showToast(msg) {
@@ -615,6 +654,12 @@
       addTravelBtn.addEventListener('click', () => requireUser(() => openEditModal('travel', null, true)));
     }
 
+    main.querySelectorAll('[data-open-maps]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        openMapsModal(btn.dataset.openMaps);
+      });
+    });
+
     main.querySelectorAll('[data-action="toggle-person"]').forEach((btn) => {
       btn.addEventListener('click', () => {
         togglePersonOnItem(btn.dataset.kind, btn.dataset.id, btn.dataset.field);
@@ -738,12 +783,13 @@
           <label class="field-label" for="f-time">Time</label>
           <input id="f-time" class="input" type="text" value="${escapeHtml(item.time)}" placeholder="e.g. 5:30 PM" />
         </div>
-        <div class="field-group">
+        <div class="field-group autocomplete-wrap">
           <label class="field-label" for="f-where">Where / address</label>
           <div class="input-with-reset">
-            <input id="f-where" class="input" type="text" value="${escapeHtml(item.where)}" placeholder="Address or place name (Tucson, AZ)" />
+            <input id="f-where" class="input" type="text" autocomplete="off" value="${escapeHtml(item.where)}" placeholder="Start typing Tucson place or street…" />
             <button type="button" class="reset-field-btn" id="clear-where-btn" title="Reset location">Reset</button>
           </div>
+          <div class="address-suggestions hidden" id="address-suggestions"></div>
           <div class="map-lookup-row">
             <button type="button" class="map-lookup-btn" data-map-provider="google" data-map-fallback="f-activity">🗺️ Search Google Maps</button>
             <button type="button" class="map-lookup-btn" data-map-provider="apple" data-map-fallback="f-activity">🍎 Search Apple Maps</button>
@@ -833,12 +879,13 @@
           <label class="field-label" for="f-idea">Idea / request</label>
           <input id="f-idea" class="input" type="text" required value="${escapeHtml(item.idea)}" placeholder="e.g. Desert Museum" />
         </div>
-        <div class="field-group">
+        <div class="field-group autocomplete-wrap">
           <label class="field-label" for="f-where">Where / address</label>
           <div class="input-with-reset">
-            <input id="f-where" class="input" type="text" value="${escapeHtml(item.where || '')}" placeholder="Address or place name (Tucson, AZ)" />
+            <input id="f-where" class="input" type="text" autocomplete="off" value="${escapeHtml(item.where || '')}" placeholder="Start typing Tucson place or street…" />
             <button type="button" class="reset-field-btn" id="clear-where-btn" title="Reset location">Reset</button>
           </div>
+          <div class="address-suggestions hidden" id="address-suggestions"></div>
           <div class="map-lookup-row">
             <button type="button" class="map-lookup-btn" data-map-provider="google" data-map-fallback="f-idea">🗺️ Search Google Maps</button>
             <button type="button" class="map-lookup-btn" data-map-provider="apple" data-map-fallback="f-idea">🍎 Search Apple Maps</button>
@@ -904,15 +951,57 @@
       });
     }
 
-    // Wire location Reset and Google/Apple Maps lookup buttons
+    // Wire location Reset, autofill suggestions, and Google/Apple Maps lookup buttons
+    const whereInput = $('#f-where');
+    const suggestionsBox = $('#address-suggestions');
+    let acTimer = null;
+    if (whereInput && suggestionsBox) {
+      whereInput.addEventListener('input', () => {
+        clearTimeout(acTimer);
+        const val = whereInput.value.trim();
+        if (val.length < 2) {
+          suggestionsBox.classList.add('hidden');
+          suggestionsBox.innerHTML = '';
+          return;
+        }
+        acTimer = setTimeout(async () => {
+          try {
+            const items = await fetchTucsonSuggestions(val);
+            if (!items.length || whereInput.value.trim() !== val) {
+              suggestionsBox.classList.add('hidden');
+              return;
+            }
+            suggestionsBox.innerHTML = items
+              .map(
+                (s) => `
+                <button type="button" class="suggestion-item" data-full="${escapeHtml(s.full)}">
+                  <div class="suggestion-main">${escapeHtml(s.title)}</div>
+                  ${s.sub ? `<div class="suggestion-sub">${escapeHtml(s.sub)}</div>` : ''}
+                </button>`
+              )
+              .join('');
+            suggestionsBox.classList.remove('hidden');
+            suggestionsBox.querySelectorAll('.suggestion-item').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                whereInput.value = btn.dataset.full;
+                suggestionsBox.classList.add('hidden');
+              });
+            });
+          } catch {
+            suggestionsBox.classList.add('hidden');
+          }
+        }, 280);
+      });
+    }
+
     const clearWhereBtn = $('#clear-where-btn');
     if (clearWhereBtn) {
       clearWhereBtn.addEventListener('click', () => {
-        const whereInput = $('#f-where');
         if (whereInput) {
           whereInput.value = '';
           whereInput.focus();
         }
+        if (suggestionsBox) suggestionsBox.classList.add('hidden');
       });
     }
     fieldsEl.querySelectorAll('.map-lookup-btn').forEach((mapBtn) => {
@@ -1071,6 +1160,12 @@
   });
   $('#edit-modal').addEventListener('click', (e) => {
     if (e.target === $('#edit-modal')) closeEditModal();
+  });
+  $('#maps-cancel-btn').addEventListener('click', () => {
+    $('#maps-modal').classList.add('hidden');
+  });
+  $('#maps-modal').addEventListener('click', (e) => {
+    if (e.target === $('#maps-modal')) $('#maps-modal').classList.add('hidden');
   });
 
   // Periodic background sync when no modal is open
