@@ -103,13 +103,74 @@
     $('#maps-modal').classList.remove('hidden');
   }
 
+  const FAMILY_LOCATIONS = [
+    {
+      label: "Josie's House",
+      address: "Josie's House, 1835 North Santa Rita Ave, Tucson, AZ 85719",
+      sub: '1835 North Santa Rita Ave, Tucson, AZ 85719',
+    },
+    {
+      label: "Taymar's House",
+      address: "Taymar's House, 350 E Limberlost Dr, Tucson, AZ 85705",
+      sub: '350 E Limberlost Dr, Tucson, AZ 85705',
+    },
+    {
+      label: "Max's House",
+      address: "Max's House, 6651 N. Campbell Ave, Apt 162, Tucson, AZ 85718",
+      sub: '6651 N. Campbell Ave, Apt 162, Tucson, AZ 85718',
+    },
+    {
+      label: "Leise's Rental",
+      address: "Leise's Rental, 420 N Santa Rita Ave, Tucson, AZ 85719",
+      sub: '420 N Santa Rita Ave, Tucson, AZ 85719',
+    },
+  ];
+
+  function buildWhereFieldHtml(whereValue, fallbackId) {
+    return `
+      <div class="field-group autocomplete-wrap">
+        <label class="field-label" for="f-where">Where / address</label>
+        <div class="preset-loc-row">
+          ${FAMILY_LOCATIONS.map(
+            (loc) =>
+              `<button type="button" class="preset-loc-btn" data-preset-address="${escapeHtml(loc.address)}">🏠 ${escapeHtml(loc.label)}</button>`
+          ).join('')}
+        </div>
+        <div class="input-with-reset">
+          <input id="f-where" class="input" type="text" autocomplete="off" value="${escapeHtml(whereValue || '')}" placeholder="Start typing Tucson place or street…" />
+          <button type="button" class="reset-field-btn" id="clear-where-btn" title="Reset location">Reset</button>
+        </div>
+        <div class="address-suggestions hidden" id="address-suggestions"></div>
+        <div class="map-lookup-row">
+          <button type="button" class="map-lookup-btn" data-map-provider="google" data-map-fallback="${fallbackId}">🗺️ Search Google Maps</button>
+          <button type="button" class="map-lookup-btn" data-map-provider="apple" data-map-fallback="${fallbackId}">🍎 Search Apple Maps</button>
+        </div>
+      </div>
+    `;
+  }
+
   async function fetchTucsonSuggestions(query) {
     const q = query.trim();
     if (q.length < 2) return [];
-    const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
-    if (!res.ok) return [];
-    const data = await res.json();
-    return data.results || [];
+    const ql = q.toLowerCase();
+    const localMatches = FAMILY_LOCATIONS.filter(
+      (loc) =>
+        loc.label.toLowerCase().includes(ql) ||
+        loc.address.toLowerCase().includes(ql)
+    ).map((loc) => ({ title: loc.label, sub: loc.sub, full: loc.address }));
+
+    let remoteResults = [];
+    try {
+      const res = await fetch(`/api/places?q=${encodeURIComponent(q)}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        remoteResults = data.results || [];
+      }
+    } catch {
+      // keep localMatches
+    }
+    const seen = new Set(localMatches.map((m) => m.full));
+    return [...localMatches, ...remoteResults.filter((r) => !seen.has(r.full))];
   }
 
   function showToast(msg) {
@@ -309,7 +370,7 @@
   }
 
   function renderMealCard(item) {
-    const isEmpty = !item.menu && (!item.hosts || item.hosts.length === 0) && (!item.bringing || item.bringing.length === 0) && (!item.dietary || item.dietary.length === 0);
+    const isEmpty = !item.menu && !item.where && (!item.hosts || item.hosts.length === 0) && (!item.bringing || item.bringing.length === 0) && (!item.dietary || item.dietary.length === 0);
     const isHost = currentUser && (item.hosts || []).includes(currentUser);
     const updated = item.updatedBy
       ? `Updated by ${escapeHtml(item.updatedBy)}${item.updatedAt ? ` • ${formatTimeAgo(item.updatedAt)}` : ''}`
@@ -327,6 +388,7 @@
             ? `<h3 class="card-title">${escapeHtml(item.menu)}</h3>`
             : `<p class="card-placeholder">No menu yet — tap Edit to suggest or host</p>`
         }
+        ${renderLocationLink(item.where)}
         ${renderChips(item.hosts, 'Host / Cook')}
         ${renderNotes(item.bringing, 'Bringing')}
         ${renderNotes(item.dietary, 'Dietary')}
@@ -758,18 +820,7 @@
           <label class="field-label" for="f-time">Time</label>
           <input id="f-time" class="input" type="text" value="${escapeHtml(item.time)}" placeholder="e.g. 5:30 PM" />
         </div>
-        <div class="field-group autocomplete-wrap">
-          <label class="field-label" for="f-where">Where / address</label>
-          <div class="input-with-reset">
-            <input id="f-where" class="input" type="text" autocomplete="off" value="${escapeHtml(item.where)}" placeholder="Start typing Tucson place or street…" />
-            <button type="button" class="reset-field-btn" id="clear-where-btn" title="Reset location">Reset</button>
-          </div>
-          <div class="address-suggestions hidden" id="address-suggestions"></div>
-          <div class="map-lookup-row">
-            <button type="button" class="map-lookup-btn" data-map-provider="google" data-map-fallback="f-activity">🗺️ Search Google Maps</button>
-            <button type="button" class="map-lookup-btn" data-map-provider="apple" data-map-fallback="f-activity">🍎 Search Apple Maps</button>
-          </div>
-        </div>
+        ${buildWhereFieldHtml(item.where, 'f-activity')}
         <div class="field-group">
           <label class="field-label" for="f-status">Status</label>
           <select id="f-status" class="select">
@@ -829,6 +880,7 @@
           <label class="field-label" for="f-menu">Menu / plan</label>
           <textarea id="f-menu" class="textarea" placeholder="What's on the menu?">${escapeHtml(item.menu)}</textarea>
         </div>
+        ${buildWhereFieldHtml(item.where, 'f-menu')}
         <div class="field-group">
           <span class="field-label">Host / cook (tap to toggle)</span>
           ${buildChipPicker('hosts', item.hosts)}
@@ -854,18 +906,7 @@
           <label class="field-label" for="f-idea">Idea / request</label>
           <input id="f-idea" class="input" type="text" required value="${escapeHtml(item.idea)}" placeholder="e.g. Desert Museum" />
         </div>
-        <div class="field-group autocomplete-wrap">
-          <label class="field-label" for="f-where">Where / address</label>
-          <div class="input-with-reset">
-            <input id="f-where" class="input" type="text" autocomplete="off" value="${escapeHtml(item.where || '')}" placeholder="Start typing Tucson place or street…" />
-            <button type="button" class="reset-field-btn" id="clear-where-btn" title="Reset location">Reset</button>
-          </div>
-          <div class="address-suggestions hidden" id="address-suggestions"></div>
-          <div class="map-lookup-row">
-            <button type="button" class="map-lookup-btn" data-map-provider="google" data-map-fallback="f-idea">🗺️ Search Google Maps</button>
-            <button type="button" class="map-lookup-btn" data-map-provider="apple" data-map-fallback="f-idea">🍎 Search Apple Maps</button>
-          </div>
-        </div>
+        ${buildWhereFieldHtml(item.where, 'f-idea')}
         <div class="field-group">
           <label class="field-label" for="f-pref-time">Preferred day / time</label>
           <input id="f-pref-time" class="input" type="text" value="${escapeHtml(item.preferredTime)}" placeholder="e.g. Wed afternoon or lunch" />
@@ -969,6 +1010,16 @@
       });
     }
 
+    // Wire preset family location buttons
+    fieldsEl.querySelectorAll('.preset-loc-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (whereInput) {
+          whereInput.value = btn.dataset.presetAddress;
+        }
+        if (suggestionsBox) suggestionsBox.classList.add('hidden');
+      });
+    });
+
     const clearWhereBtn = $('#clear-where-btn');
     if (clearWhereBtn) {
       clearWhereBtn.addEventListener('click', () => {
@@ -1069,6 +1120,7 @@
       } else if (kind === 'meals') {
         payload.fields = {
           menu: $('#f-menu').value.trim(),
+          where: $('#f-where').value.trim(),
           hosts: getSelectedChips('hosts'),
         };
         if (isNew) {

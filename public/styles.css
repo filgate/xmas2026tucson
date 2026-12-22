@@ -405,6 +405,23 @@ button {
   margin-top: 2px;
 }
 
+.preset-loc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.preset-loc-btn {
+  min-height: 34px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid #EED9B0;
+  color: #7D5310;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .input-with-reset {
   display: flex;
   align-items: center;
