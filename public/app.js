@@ -790,28 +790,22 @@
       $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
       fieldsEl.innerHTML = `
         ${typeSelectorHtml}
-        ${
-          isNew
-            ? `
-          <div class="field-group">
-            <label class="field-label" for="f-day-id">Date</label>
-            <select id="f-day-id" class="select">
-              ${state.days
-                .map((d) => `<option value="${d.id}" ${item.dayId === d.id ? 'selected' : ''}>${escapeHtml(d.fullLabel)}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="f-part-of-day">Part of day</label>
-            <select id="f-part-of-day" class="select">
-              ${['Morning', 'Afternoon', 'Evening']
-                .map((p) => `<option value="${p}" ${item.partOfDay === p ? 'selected' : ''}>${p}</option>`)
-                .join('')}
-            </select>
-          </div>
-        `
-            : ''
-        }
+        <div class="field-group">
+          <label class="field-label" for="f-day-id">Date</label>
+          <select id="f-day-id" class="select">
+            ${state.days
+              .map((d) => `<option value="${d.id}" ${item.dayId === d.id ? 'selected' : ''}>${escapeHtml(d.fullLabel)}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-part-of-day">Part of day</label>
+          <select id="f-part-of-day" class="select">
+            ${['Morning', 'Afternoon', 'Evening']
+              .map((p) => `<option value="${p}" ${item.partOfDay === p ? 'selected' : ''}>${p}</option>`)
+              .join('')}
+          </select>
+        </div>
         <div class="field-group">
           <label class="field-label" for="f-activity">Activity / plan</label>
           <input id="f-activity" class="input" type="text" value="${escapeHtml(item.activity)}" placeholder="e.g. Lights at Botanical Gardens" />
@@ -854,28 +848,22 @@
       $('#edit-subtitle').textContent = `Updating as ${currentUser}`;
       fieldsEl.innerHTML = `
         ${typeSelectorHtml}
-        ${
-          isNew
-            ? `
-          <div class="field-group">
-            <label class="field-label" for="f-day-id">Date</label>
-            <select id="f-day-id" class="select">
-              ${state.days
-                .map((d) => `<option value="${d.id}" ${item.dayId === d.id ? 'selected' : ''}>${escapeHtml(d.fullLabel)}</option>`)
-                .join('')}
-            </select>
-          </div>
-          <div class="field-group">
-            <label class="field-label" for="f-meal-slot">Meal</label>
-            <select id="f-meal-slot" class="select">
-              ${['Breakfast', 'Lunch', 'Dinner', 'Snack']
-                .map((m) => `<option value="${m}" ${item.meal === m ? 'selected' : ''}>${m}</option>`)
-                .join('')}
-            </select>
-          </div>
-        `
-            : ''
-        }
+        <div class="field-group">
+          <label class="field-label" for="f-day-id">Date</label>
+          <select id="f-day-id" class="select">
+            ${state.days
+              .map((d) => `<option value="${d.id}" ${item.dayId === d.id ? 'selected' : ''}>${escapeHtml(d.fullLabel)}</option>`)
+              .join('')}
+          </select>
+        </div>
+        <div class="field-group">
+          <label class="field-label" for="f-meal-slot">Meal</label>
+          <select id="f-meal-slot" class="select">
+            ${['Breakfast', 'Lunch', 'Dinner', 'Snack']
+              .map((m) => `<option value="${m}" ${item.meal === m ? 'selected' : ''}>${m}</option>`)
+              .join('')}
+          </select>
+        </div>
         <div class="field-group">
           <label class="field-label" for="f-menu">Menu / plan</label>
           <textarea id="f-menu" class="textarea" placeholder="What's on the menu?">${escapeHtml(item.menu)}</textarea>
@@ -1100,36 +1088,32 @@
       const payload = { kind, id, isNew, updatedBy: currentUser, fields: {}, appendNotes: {}, removeNoteIds: {} };
 
       if (kind === 'itinerary') {
+        const dayId = $('#f-day-id').value;
+        const dayObj = state.days.find((d) => d.id === dayId);
         payload.fields = {
+          dayId,
+          date: dayObj ? dayObj.fullLabel : 'Mon, Dec 21',
+          partOfDay: $('#f-part-of-day').value,
           activity: $('#f-activity').value.trim(),
           time: $('#f-time').value.trim(),
           where: $('#f-where').value.trim(),
           status: $('#f-status').value,
           who: getSelectedChips('who'),
         };
-        if (isNew) {
-          const dayId = $('#f-day-id').value;
-          const dayObj = state.days.find((d) => d.id === dayId);
-          payload.fields.dayId = dayId;
-          payload.fields.date = dayObj ? dayObj.fullLabel : 'Mon, Dec 21';
-          payload.fields.partOfDay = $('#f-part-of-day').value;
-        }
         const newNote = $('#f-new-note').value.trim();
         if (newNote) payload.appendNotes.notes = newNote;
         payload.removeNoteIds.notes = getRemovedNoteIds('notes');
       } else if (kind === 'meals') {
+        const dayId = $('#f-day-id').value;
+        const dayObj = state.days.find((d) => d.id === dayId);
         payload.fields = {
+          dayId,
+          date: dayObj ? dayObj.fullLabel : 'Mon, Dec 21',
+          meal: $('#f-meal-slot').value,
           menu: $('#f-menu').value.trim(),
           where: $('#f-where').value.trim(),
           hosts: getSelectedChips('hosts'),
         };
-        if (isNew) {
-          const dayId = $('#f-day-id').value;
-          const dayObj = state.days.find((d) => d.id === dayId);
-          payload.fields.dayId = dayId;
-          payload.fields.date = dayObj ? dayObj.fullLabel : 'Mon, Dec 21';
-          payload.fields.meal = $('#f-meal-slot').value;
-        }
         const newBringing = $('#f-new-bringing').value.trim();
         const newDietary = $('#f-new-dietary').value.trim();
         if (newBringing) payload.appendNotes.bringing = newBringing;
